@@ -682,8 +682,24 @@ async function paceFix(){
     if(ch){const {_id,...body}=w;body.workouts=ws;S.weeks[w.weekStart]={...w,workouts:ws};ops.push({op:'set',path:'weeks/'+w.weekStart,data:body})}}
   if(ops.length){try{await S.db.batch(ops)}catch(e){paceFixDone=false;console.error('pace fix',e)}render()}
 }
+// One-off (approved by Tomas in chat, 28 Nov 2026): swim warm-ups 300 m → 100 m (4×25 m), CSS retests → non-stop tests
+// until he swims 400 m non-stop. Replaces a future swim only if it is still exactly the old version.
+let swWuDone=false;
+async function swimWu100(){
+  if(swWuDone||!S.settings||!S.settings.raceTargets||S.settings.swimWarmup==='wu100')return;swWuDone=true;
+  let J;try{const r=await fetch('swim-wu100.json');if(!r.ok)throw new Error(r.status);J=await r.json()}catch(e){swWuDone=false;return}
+  const now=new Date().toISOString();const ops=[];
+  for(const [ws,items] of Object.entries(J.weeks||{})){const w=S.weeks[ws];if(!w)continue;let ch=false;
+    const wo=(w.workouts||[]).map(x=>{const it=items.find(i=>i.id===x.id);if(!it||x.date<today||JSON.stringify(x.steps||[])!==it.oldSteps)return x;ch=true;return {...it.w,id:x.id,date:x.date,...(x.slot?{slot:x.slot}:{})}});
+    if(ch){const {_id,...bb}=w;const body={...bb,workouts:wo};S.weeks[ws]={...w,workouts:wo};
+      ops.push({op:'set',path:'history/swim-wu100-'+ws,data:{at:now,suggestionId:'2026-11-28-swim-tracking',before:{[ws]:bb}}});ops.push({op:'set',path:'weeks/'+ws,data:body})}}
+  const {_id,...st}=JSON.parse(JSON.stringify(S.settings));ops.push({op:'set',path:'settings/athlete',data:{...st,swimWarmup:'wu100',updatedAt:now}});
+  try{await S.db.batch(ops);S.settings={...S.settings,swimWarmup:'wu100'}}catch(e){swWuDone=false;console.error('swim wu100',e)}
+  render();
+}
 async function gmAuto(){
   if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await paceFix();
+  if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await swimWu100();
   if(gmAutoBusy||!S.db||!S.db.fresh||!S.db.fresh()||!S.settings||!S.settings.raceTargets||!weekList().length)return;
   if(Date.now()-gmAutoAt<15000)return;
   const end=addD(today,GM_AUTO_DAYS);
@@ -2014,10 +2030,29 @@ function rvCard(x){
   const ul=(t,l,c)=>l&&l.length?`<div class="sub2" style="color:${c}">${t}</div><ul>${l.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:'';
   return `<div class="rvbox"><div class="row" style="gap:12px;align-items:center">${rvRing(v.rating)}<div style="flex:1;min-width:0"><div class="tiny muted">Execution${v.status==='swapped'?' · swapped session':''}${v.actDate&&v.actDate!==x.date?' · done '+fmtD(v.actDate):''}</div><b>${esc(v.headline||'')}</b></div></div>
     ${v.summary?`<div class="small" style="margin-top:8px">${esc(v.summary)}</div>`:''}
+    ${rvSwimTiles(v)}
     <div style="margin-top:10px">${part('Completion',P.completion)}${part('Intensity',P.intensity)}${part('Structure',P.structure)}</div>
     ${rows?`<table class="rdt rvt"><tr class="tiny muted"><td></td><td>Plan</td><td>Done</td><td></td></tr>${rows}</table>`:''}
     ${ul('Went well',v.good,'var(--good)')}${ul('Next time',v.improve,'var(--warn)')}
     <details class="tiny muted" style="margin-top:8px"><summary>How the rating works</summary>Rating = 40 % completion (volume vs plan) + 40 % intensity (paces, zones or reps-in-reserve matched the purpose) + 20 % structure (steps, reps and recoveries as written). 8.5+ green · 7+ good · 5–7 partly off plan · under 5 off plan.</details></div>`}
+// ---------- swim tracking: 4 numbers per swim, written by the "Session reviews" task into reviews/<id>.swim
+// {distanceM, longestM (longest non-stop swim), pace100 ("3:35"), stops (mid-set wall stops), swolf, usable:false if the watch lengths were wrong}
+function rvSwimTiles(v){const w=v&&v.swim;if(!w)return '';if(w.usable===false)return `<div class="tiny muted" style="margin-top:8px">Swim numbers: watch lengths unusable for this swim${w.note?' — '+esc(w.note):''}.</div>`;
+  const t=(val,l)=>`<div class="tile"><div class="v" style="font-size:15px">${val}</div><div class="l">${l}</div></div>`;
+  return `<div class="tiles t4" style="margin-top:10px">${t(w.longestM!=null?w.longestM+' m':'—','Longest non-stop')}${t(w.pace100?esc(w.pace100):'—','Pace /100 m')}${t(w.stops!=null?w.stops:'—','Wall stops')}${t(w.swolf!=null?w.swolf:'—','SWOLF')}</div>`}
+function swimSection(){
+  const all=Object.values(S.reviews||{}).filter(v=>v&&v.sport==='swim'&&v.swim&&v.swim.usable!==false).sort((a,b)=>a.date<b.date?-1:1);
+  if(!all.length)return `<h2 class="sec">Swim progress</h2><div class="card small muted">After each swim the session review records 4 numbers: longest non-stop swim, pace per 100 m, wall stops and SWOLF. The Sunday check uses them to adjust your next swims (you approve every change).</div>`;
+  const L=all[all.length-1],best=all.reduce((a,v)=>(+v.swim.longestM||0)>(+a.swim.longestM||0)?v:a,all[0]);
+  const mx=Math.max(...all.map(v=>+v.swim.longestM||0),400);
+  const bars=all.slice(-10).map(v=>`<div class="sbar"><i style="height:${Math.max(3,(+v.swim.longestM||0)/mx*60)}px"></i><span>${parse(v.date).getDate()}/${parse(v.date).getMonth()+1}</span></div>`).join('');
+  const rows=all.slice(-8).reverse().map(v=>{const w=v.swim;return `<tr onclick="openWo('${esc(v.workoutId)}')"><td class="mono muted">${fmtD(v.date)}</td><td class="mono">${w.distanceM!=null?w.distanceM:'—'}</td><td class="mono">${w.longestM!=null?w.longestM:'—'}</td><td class="mono">${w.pace100?esc(w.pace100):'—'}</td><td class="mono">${w.stops!=null?w.stops:'—'}</td><td class="mono">${w.swolf!=null?w.swolf:'—'}</td></tr>`}).join('');
+  const ready=(+best.swim.longestM||0)>=400;
+  return `<h2 class="sec">Swim progress</h2>
+    <div class="card"><div class="tiles t4">${[[L.swim.longestM!=null?L.swim.longestM+' m':'—','Longest non-stop (last)'],[(best.swim.longestM||0)+' m','Best non-stop'],[L.swim.pace100||'—','Pace /100 m (last)'],[L.swim.swolf!=null?L.swim.swolf:'—','SWOLF (last)']].map(([a,b])=>`<div class="tile"><div class="v" style="font-size:15px">${esc(String(a))}</div><div class="l">${b}</div></div>`).join('')}</div>
+      <h3 style="font-size:14.5px;margin-top:12px">Longest non-stop swim</h3><div class="sbars">${bars}</div>
+      <div class="tiny ${ready?'gm-ok':'gm-chg'}" style="margin-top:6px">${ready?'400 m non-stop reached — the CSS test can come back (the Sunday check will suggest it).':`Next step: 400 m non-stop (best so far ${best.swim.longestM||0} m). Until then swim tests are "longest non-stop swim" tests.`}</div></div>
+    <div class="card"><table class="rdt"><tr class="tiny muted"><td>Date</td><td>m</td><td>Non-stop</td><td>/100 m</td><td>Stops</td><td>SWOLF</td></tr>${rows}</table><div class="tiny muted" style="margin-top:6px">SWOLF = seconds + strokes per 25 m length (lower = more efficient). Wall stops = stops inside a set, not planned rests.</div></div>`}
 function rvAgg(list){const r=list.filter(v=>v&&v.rating!=null);if(!r.length)return null;const avg=k=>{const a=r.map(v=>k?(v.parts||{})[k]:v.rating).filter(n=>n!=null);return a.length?a.reduce((s,n)=>s+ +n,0)/a.length:null};
   return {n:r.length,avg:avg(),c:avg('completion'),i:avg('intensity'),s:avg('structure')}}
 function rvWeekCard(w){
@@ -2047,6 +2082,7 @@ function rvStats(){
 // ================================================================== hooks into existing screens
 {const _vWeek=vWeek;vWeek=function(){return rdBanner()+_vWeek()+`<button class="lnk" onclick="openLife()">🤒 Sick, injured or travelling?</button>`}}
 {const _vStats=vStats;vStats=function(){const o=_vStats();const tag='<h2 class="sec">Records & patterns</h2>';return o.includes(tag)?o.replace(tag,strengthSection()+tag):o+strengthSection()}}
+{const _vStats3=vStats;vStats=function(){const o=_vStats3();const tag='<h2 class="sec">Strength</h2>';return o.includes(tag)?o.replace(tag,swimSection()+tag):o+swimSection()}}
 {const _openWo=openWo;openWo=function(id){_openWo(id);const x=findWo(id);const b=sLastBox(x);if(!b)return;const si=document.getElementById('sheetIn');const ts=[...si.querySelectorAll('.ts')].pop();if(ts&&ts.parentElement!==si)ts.parentElement.insertAdjacentHTML('afterend',b);else if(ts)ts.insertAdjacentHTML('afterend',b);else si.insertAdjacentHTML('beforeend',b)}}
 {const _raceCard=raceCard;raceCard=function(k,vd){return _raceCard(k,vd).replace('✎ Change target</a>',`✎ Change target</a><a href="#" class="small" onclick="openRace('${k}');return false">🏁 Race day</a>`)}}
 
