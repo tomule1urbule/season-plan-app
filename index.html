@@ -364,22 +364,20 @@ input[type=time],input[type=date],input[type=number]{background:var(--card2);col
 <script>
 // ================================================================== constants
 const S={desc:{items:{},kinds:{}},weeks:{},suggestions:[],settings:null,actuals:{},metrics:{},notes:[],garmin:{},tab:'week',weekIdx:null,db:null,busy:false,sel:{},statRange:'season'};
-const RACE_ORDER=['mazeikiai','kaunas','riga','trakai','tallinn'];
+const RACE_ORDER=['kaunas','riga','trakai','tallinn'];
 const RACE_META={
-  mazeikiai:{tag:'PB attempt',note:'First race of the season and the benchmark for the half-marathon block.'},
-  kaunas:{tag:'B race',note:'Home race — run it as a goal-pace rehearsal, not a race. Riga is 3 weeks later.'},
+  kaunas:{tag:'B race',note:'First race of the season. Home race — run it as a goal-pace rehearsal, not a race. Riga is 3 weeks later.'},
   riga:{tag:'A race · PB',note:'Most important spring race. A healthy start line beats an aggressive goal; sub-1:30 is a future-season target.'},
   trakai:{tag:'Debut',note:'Swim is the limiter — swimming runs through the whole plan from week 1, open water in June.'},
   tallinn:{tag:'A race · PB',note:'Season finale.'}};
 const SPORTS=['swim','run','bike','strength','brick'];
 const SP={swim:['Swim','var(--swim)'],run:['Run','var(--run)'],bike:['Bike','var(--bike)'],strength:['Strength','var(--strength)'],brick:['Brick','var(--brick)'],race:['Race','var(--race)']};
 const BLOCKS=[
-  {name:'Recovery',from:'2026-11-16',to:'2026-11-29',col:'#5b6372',why:'Heal from Larnaka. Strength-only first week, then easy running and a CSS swim test.',targets:['Pain-free easy running','CSS swim test']},
-  {name:'Base',from:'2026-11-30',to:'2027-01-03',col:'#2f8f5f',why:'Aerobic engine, upper-body strength season (2×/week), swim technique.',targets:['1500 m swim non-stop','Long run 16 km easy','Push-up baseline']},
-  {name:'10K block',from:'2027-01-04',to:'2027-02-16',col:'#d95926',why:'VO₂max + threshold for a Mažeikiai PB.',targets:['VDOT 44.5','@mazeikiai','CSS 1:45/100 m']},
-  {name:'Half block',from:'2027-02-17',to:'2027-05-16',col:'#c98500',why:'Threshold & HM-pace volume. Kaunas = rehearsal, Riga = A race.',targets:['@kaunas','@riga','Long run 22 km']},
-  {name:'Tri block',from:'2027-05-17',to:'2027-06-27',col:'#3987e5',why:'Bike training, bricks and open-water swimming for the Trakai debut.',targets:['1000 m open water','Bricks without leg panic','Finish Trakai']},
-  {name:'Marathon block',from:'2027-06-28',to:'2027-09-12',col:'#d55181',why:'MP volume and long runs to 32 km for Tallinn.',targets:['32 km long run','@tallinn']},
+  {name:'Recovery',from:'2026-11-16',to:'2026-11-29',col:'#5b6372',why:'Heal from Larnaka. Strength-only first week, then easy running and a first swim test.',targets:['Pain-free easy running','Swim baseline']},
+  {name:'Base',from:'2026-11-30',to:'2027-02-21',col:'#2f8f5f',why:'12 weeks to build the body without a race: 6 sessions/week, runs almost all easy (hill sprints from Jan, one threshold run from late Jan), swim skills 2×/week, one full strength session. Ends with a 5K fitness check.',targets:['400 m swim non-stop','Long run 16 km easy','5K fitness check']},
+  {name:'Half block',from:'2027-02-22',to:'2027-05-16',col:'#c98500',why:'Threshold & HM-pace volume for Riga. 7 sessions only in loaded weeks. Kaunas = rehearsal, Riga = A race. Bike starts after Kaunas.',targets:['750 m swim non-stop','@kaunas','@riga']},
+  {name:'Tri block',from:'2027-05-17',to:'2027-06-27',col:'#3987e5',why:'Bike training, bricks and 4 open-water swims for the Trakai debut.',targets:['750 m open water','Bricks without leg panic','Finish Trakai']},
+  {name:'Marathon block',from:'2027-06-28',to:'2027-09-12',col:'#d55181',why:'MP volume and long runs to 32 km for Tallinn — 5 runs + strength, 2 quality runs a week.',targets:['32 km long run','@tallinn']},
 ];
 // coaching library by workout kind (used for the detail sheet)
 const KIND={
@@ -390,7 +388,7 @@ const KIND={
   fartlek:{why:'Unstructured speed play that reintroduces faster running in a forgiving format during base.',feel:'Surges RPE 7 (threshold feel) · jogs RPE 3',cues:['Surges by feel, not by watch','Jog recoveries, never stop'],tired:'Halve the surges.'},
   hills:{why:'Short maximal hill sprints build power and stiffness in calves/Achilles with almost no fatigue.',feel:'Sprints all-out but relaxed · full walk-down recovery',cues:['Drive knees, push the ground back','6–8 % hill, 10" only'],tired:'Do 4 sprints and the easy run.'},
   intervals:{why:'Raises VO₂max and running economy — the ceiling for your 10K and half-marathon.',feel:'Zone 4–5 · RPE 8 · controlled hard — the last rep should be as fast as the first',cues:['Recoveries are jogs, not stops','Run the first rep slightly conservatively','Flat route or track'],tired:'Drop 2 reps or turn it into fartlek by feel. Low HRV + heavy legs → skip and add a note.'},
-  'intervals-10k':{why:'Teaches goal 10K pace until it feels routine — confidence and pace judgement for Mažeikiai.',feel:'Exactly goal pace · RPE 7–8',cues:['Hit pace in the first 200 m, then lock it','Count breaths to stay relaxed'],tired:'Drop the last rep.'},
+  'intervals-10k':{why:'Teaches goal 10K pace until it feels routine — confidence and pace judgement on race day.',feel:'Exactly goal pace · RPE 7–8',cues:['Hit pace in the first 200 m, then lock it','Count breaths to stay relaxed'],tired:'Drop the last rep.'},
   threshold:{why:'Raises your lactate threshold — the pace you can hold for ~60 minutes. The key workout for the half and marathon.',feel:'Zone 3–4 border · RPE 7 · "comfortably hard", 3–4 word sentences',cues:['Even pacing — the end should feel like the start','If HR keeps climbing, ease off 5 s/km'],tired:'Do 2/3 of the threshold time.'},
   cruise:{why:'Threshold split into reps with short jogs — more time at threshold with less strain.',feel:'Zone 3–4 border · RPE 7',cues:['Short 1\' jogs — keep moving','Same pace every rep'],tired:'Drop 1–2 reps.'},
   hmp:{why:'Race-specific practice for Riga: goal half-marathon pace until it feels automatic.',feel:'Goal HM pace · RPE 7',cues:['Practise race breakfast and gels','Watch shows pace — but check effort is sustainable'],tired:'Shorten the goal-pace segments by a third.'},
@@ -1391,6 +1389,47 @@ async function applyV6(b){
 }
 async function skipV6(){const st=JSON.parse(JSON.stringify(S.settings));const {_id,...body}=st;await S.db.doc('settings/athlete').set({...body,planV6:'skipped'})}
 fetch('plan-v6.json').then(r=>r.ok?r.json():null).then(j=>{if(j){S.v6=j;render()}}).catch(()=>{});
+// ---------- plan v7: Mažeikiai dropped → base-first season, 6 sessions/week default — approve in Review
+const V7_FIX=[['Mažeikiai','race removed; Kaunas ½ (25 Apr) is the first race'],['Dec–Feb = base','12 weeks without a race: 6 sessions/week, 1 rest day, no double days; runs almost all easy'],['Speed, gently','hill sprints in Jan, one threshold run/week from 25 Jan, 5K fitness check 21 Feb instead of the 10K'],['Swim','built from your real 50–100 m non-stop: 200 m by 20 Dec → 400 m by 24 Jan → 750 m by mid-Mar → 1000 m by Apr; fins & kickboard in drills; pace targets only after the March CSS test'],['Strength','one full 50\' session a week (A/B/C rotation) instead of two'],['Riga build','4 runs/week (audit gap fixed); 7 sessions only in its 6 loaded weeks'],['Bike','starts 28 Apr (after Kaunas) instead of March — 9 weeks before Trakai, without taking a run from the Riga build'],['Open water','wetsuit by 30 May, 4 open-water swims in June'],['Marathon block','6 sessions (5 runs + strength), 2 quality runs/week, gentler July ramp, 32 km 3 weeks out, taper −40 %']];
+const V7_MS={upd:[['n1','2026-12-06','strength','Baseline test: max push-ups + max plank (in Wed 2 Dec session)'],['n2','2026-12-20','swim','200 m front crawl non-stop'],['n3','2027-02-07','run','16 km long run at easy pace with HR drift under 5 %'],['n4','2027-01-24','swim','400 m front crawl non-stop'],['n5','2027-02-21','run','5K fitness check done — sets your spring training paces'],['n8','2027-03-07','swim','CSS test done (400 + 200 m) — swim pace targets switched on'],['n9','2027-05-09','bike','Bike set up and first 3 rides done'],['n11','2027-04-18','run','20 km long run with km 12–17 at half-marathon goal pace'],['n13','2027-04-18','swim','1000 m non-stop with sighting'],['n15','2027-05-09','swim','750 m non-stop with sighting — time noted'],['n19','2027-06-17','swim','750 m in open water in a wetsuit, sighting'],['n21','2027-08-22','run','32 km long run (≤ 3:00) with km 20–28 at marathon goal pace, fully fuelled, HR drift < 5 %'],
+  ['n23','2027-03-14','swim','750 m non-stop in the pool — the race distance'],['n24','2027-05-30','swim','Wetsuit sorted and tried in the water'],['n25','2027-06-17','swim','3 open-water swims done (never alone)']],del:['n7']};
+function v7Card(){
+  if(S.v7Done)return `<div class="card"><b style="color:var(--good)">✓ Season plan v7 applied</b><div class="small muted" style="margin-top:4px">${esc(S.v7Done)}</div></div>`;
+  if(S.v7Busy)return `<div class="card"><span class="spin"></span><b>Updating your season plan…</b><div class="small muted" style="margin-top:4px">Keep the app open — about a minute.</div></div>`;
+  if(!S.settings||S.settings.planVersion>=7||S.settings.planV7==='skipped'||!S.v7)return '';
+  return `<div class="card sg"><div class="row between"><span class="status s-pending">Pending</span><span class="small muted">coach · 30 Nov</span></div>
+   <h3 style="margin-top:8px;font-size:16px">Season plan v7 — without Mažeikiai</h3>
+   <div class="small muted" style="margin-top:4px">Less load where no race needs it: 6 sessions most weeks, 5 in down weeks, 7 only in race-specific weeks (Riga build, tri build).</div>
+   <div class="phl">${V7_FIX.map(([a,b])=>`<div><b style="color:var(--accent)">${a}</b><span>${esc(b)}</span></div>`).join('')}</div>
+   <div class="tiny muted" style="margin-top:8px">Replaces every session from today on (past sessions stay). Races are unchanged. Full reasoning: project doc "season-plan-review-v7".</div>
+   <div class="row" style="margin-top:10px;gap:8px"><button class="btn p" onclick="applyV7(this)">Approve</button><button class="btn d" onclick="skipV7()">Reject</button><span id="v7Msg"></span></div></div>`;
+}
+async function applyV7(b){
+  if(S.v7Busy)return;const m=document.getElementById('v7Msg');b.disabled=true;S.v7Busy=true;m.innerHTML='<span class="small muted">Saving…</span>';
+  try{const now=new Date().toISOString();const touched={};let skipped=[];
+    for(const [ws,nw] of Object.entries(S.v7.weeks)){const cur=S.weeks[ws];
+      const keep=cur?cur.workouts.filter(x=>x.date<today):[];
+      const gen=nw.workouts.filter(x=>x.date>=today).map(x=>x.sport==='race'?{...x}:{...x,changedBy:'plan-v7',changedAt:today});
+      const w={...(cur||{}),weekStart:ws,phase:nw.phase,focus:nw.focus,note:nw.note,workouts:[...keep,...gen].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)};
+      const by={};w.workouts.forEach(x=>{delete x.slot;(by[x.date]=by[x.date]||[]).push(x)});Object.values(by).forEach(a=>{if(a.length===2){a[0].slot='AM';a[1].slot='PM'}});
+      if(validateWeek(w).length){skipped.push(ws);continue}touched[ws]=w}
+    const ops=[];Object.entries(touched).forEach(([k,w])=>{const {_id,...body}=w;if(S.weeks[k]){const {_id:_i,...bb}=S.weeks[k];ops.push({op:'set',path:'history/plan-v7-'+k,data:{at:now,suggestionId:'plan-v7',before:{[k]:bb}}})}ops.push({op:'set',path:'weeks/'+k,data:body})});
+    m.innerHTML=`<span class="small muted">Saving ${Object.keys(touched).length} weeks… keep the app open (about a minute)</span>`;
+    await S.db.batch(ops);
+    const st=JSON.parse(JSON.stringify(S.settings));const {_id,...body}=st;
+    let ms=(body.milestones||[]).filter(x=>!V7_MS.del.includes(x.id));
+    V7_MS.upd.forEach(([id,by,kind,label])=>{const i=ms.findIndex(x=>x.id===id);const v={id,by,kind,label};if(i>=0)ms[i]={...ms[i],...v};else ms.push({...v,doneAt:null})});
+    ms.sort((a,b)=>a.by<b.by?-1:a.by>b.by?1:0);
+    const rt={...(body.raceTargets||{})};const gone=rt.mazeikiai;delete rt.mazeikiai;
+    const goals={...(body.goals||{})};delete goals['10KG'];
+    await S.db.doc('settings/athlete').set({...body,raceTargets:rt,goals,milestones:ms,planVersion:7,
+      cancelledRaces:{...(body.cancelledRaces||{}),...(gone?{mazeikiai:{...gone,cancelledAt:today,reason:'Dropped by Tomas (30 Nov 2026)'}}:{})},updatedAt:now});
+    await S.db.doc('history/plan-v7').set({at:now,suggestionId:'plan-v7',settingsBefore:body,weeks:Object.keys(touched)});
+    S.v7Busy=false;S.v7Done=`${Object.keys(touched).length} weeks updated · Mažeikiai removed · milestones re-dated${skipped.length?` · ${skipped.length} weeks left as they were (rule check: ${skipped.join(', ')})`:''}. New sessions go to your watch automatically.`;render();
+  }catch(e){S.v7Busy=false;render();const mm=document.getElementById('v7Msg');if(mm)mm.innerHTML=`<span class="err">Not saved: ${esc(e.message||e)}</span>`}
+}
+async function skipV7(){const st=JSON.parse(JSON.stringify(S.settings));const {_id,...body}=st;await S.db.doc('settings/athlete').set({...body,planV7:'skipped'})}
+fetch('plan-v7.json').then(r=>r.ok?r.json():null).then(j=>{if(j){S.v7=j;render()}}).catch(()=>{});
 function msLabel(x){if(x.kind!=='race')return x.label;const k=Object.keys(RT()).find(k=>RT()[k].date===x.by);const r=k&&RT()[k];if(!r)return x.label;const g=toSec(r.goal);return `${r.name} ${r.controlled?'≈ ':g?'sub-':''}${r.goal}`}
 
 function vReview(){
@@ -1406,8 +1445,8 @@ function vReview(){
   const H=past.map(s=>{const cls=s.status==='approved'?'s-approved':s.status==='rejected'?'s-rejected':'s-partial';
     return `<div class="card"><div class="row between"><span class="status ${cls}">${esc(s.status)}</span><span class="small muted">${esc((s.createdAt||'').slice(0,10))}</span></div><div style="margin-top:6px;font-weight:600">${esc(s.headline||'')}</div>${s.decision&&s.decision.comment?`<div class="small muted" style="margin-top:4px">Your comment: ${esc(s.decision.comment)}</div>`:''}</div>`}).join('');
   const N=S.notes.slice().sort((a,b)=>a.createdAt<b.createdAt?1:-1).slice(0,8).map(n=>`<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><span class="muted mono">${esc((n.createdAt||'').slice(0,10))}</span> ${esc(n.text)} ${n.status==='read'?'<span class="tiny st-done">· read by coach</span>':''}</div>`).join('');
-  const V6C=v6Card();const SWC=V6C?'':swimI1Card();
-  return `${V6C}${SWC}${P||(SWC||V6C?'':'<div class="card empty">No pending changes. Next check: Sunday 19:00.</div>')}
+  const V7C=v7Card();const V6C=V7C?'':v6Card();const SWC=(V6C||V7C)?'':swimI1Card();
+  return `${V7C}${V6C}${SWC}${P||(SWC||V6C||V7C?'':'<div class="card empty">No pending changes. Next check: Sunday 19:00.</div>')}
   <div class="card"><h2 style="font-size:17px">Note for the coach</h2><div class="small muted" style="margin:4px 0 8px">Sore calf, travel, bad nights with the baby, a race result — the Sunday check reads these before suggesting anything.</div>
     <textarea id="noteTxt" placeholder="e.g. Left knee a bit sore after Thursday's tempo"></textarea><div class="row" style="margin-top:8px"><button class="btn p" onclick="addNote()">Save note</button><span id="noteMsg"></span></div>${N?`<div style="margin-top:10px">${N}</div>`:''}</div>
   ${H?`<h2 class="sec">History</h2>${H}`:''}`;
@@ -1549,7 +1588,7 @@ function analyze(){
   const vNow=Math.max(+st.vdot||0,predV.length?Math.max(...predV):0)||null;
   const ro=[];
   if(vNow){C['VDOT (plan)']=r1(st.vdot);if(predV.length)C['VDOT from Garmin predictor']=r1(Math.max(...predV));
-    for(const k of ['mazeikiai','riga','tallinn']){const r=RT()[k];if(!r||!r.date||r.date<today)continue;const tg=toSec(r.goal);if(!tg)continue;const d=RACE_M[k];
+    for(const k of ['kaunas','riga','tallinn']){const r=RT()[k];if(!r||!r.date||r.date<today)continue;const tg=toSec(r.goal);if(!tg)continue;const d=RACE_M[k];
       const need=vdotFrom(d,tg),wk=Math.max(1,dBetween(today,r.date)/7),gap=need-vNow,per=gap/wk,pred=raceTime(vNow,d);
       const verdict=gap<=0?'ahead':per<=0.15?'on track':per<=0.3?'behind':'unlikely';
       C[`${r.name}: VDOT needed`]=r1(need);C[`${r.name}: needed per week`]=sgn(per,2);
@@ -1558,7 +1597,7 @@ function analyze(){
     if(ro.length){const worst=ro.find(x=>x.verdict==='unlikely'||x.verdict==='behind');
       out.push({area:'Race outlook',verdict:worst?worst.verdict==='unlikely'?'act':'watch':'good',title:worst?`${worst.name} target needs more fitness than you have now`:'Your targets match your fitness trajectory',
         finding:ro.map(x=>`${x.name} ${x.target}: VDOT ${r1(x.vdotNow)} → ${r1(x.vdotNeeded)} needed (${x.gapSec>0?'+'+mmss(x.gapSec)+' too slow today':mmss(-x.gapSec)+' to spare'})`).join(' · '),
-        meaning:'VDOT converts any race time into one fitness number, so it tells you how much fitter you must get, not just how much faster.',action:worst?'The plan targets this gap; the Mažeikiai result in February will settle whether Riga sub-1:35 stays.':'Stay consistent — no extra intensity needed.'});}
+        meaning:'VDOT converts any race time into one fitness number, so it tells you how much fitter you must get, not just how much faster.',action:worst?'The plan targets this gap; the 5K check (21 Feb) and Kaunas (25 Apr) will settle whether Riga sub-1:35 stays.':'Stay consistent — no extra intensity needed.'});}
   }
   // ---------- 6. Swim
   const sw=acts.filter(a=>a.sport==='swim'&&a.km&&a.min);const swPlan=allWorkouts().filter(x=>x.sport==='swim'&&x.date<today&&x.date>=addD(today,-28)).length,swDone=sw.filter(a=>a.date>=addD(today,-28)).length;
