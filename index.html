@@ -485,8 +485,23 @@ function matchAll(){
   return res;
 }
 
+// ================================================================== drafts
+// Background data refreshes (Sheet pull every 60 s, snapshots) re-render the view. Keep whatever is typed
+// in text boxes so a refresh never wipes it; restore focus + cursor too.
+S.drafts=S.drafts||{};
+function draftKey(el){if(el.id)return '#'+el.id;const c=el.closest('[data-sid]');return (c?c.dataset.sid:'')+':'+(el.hasAttribute('data-com')?'com':(el.name||el.placeholder||''))}
+const isTxt=el=>el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&/^(text|search|number|email|url|)$/i.test(el.type||'')));
+document.addEventListener('input',e=>{const el=e.target;if(isTxt(el)&&el.closest('#view'))S.drafts[draftKey(el)]=el.value},true);
+function clearDraft(el){if(el)delete S.drafts[draftKey(el)]}
+
 // ================================================================== render root
 function render(){
+  const ae=document.activeElement,fk=isTxt(ae)&&ae.closest('#view')?draftKey(ae):null,sel=fk?[ae.selectionStart,ae.selectionEnd]:null;
+  try{renderInner()}finally{
+    document.querySelectorAll('#view textarea,#view input').forEach(el=>{if(!isTxt(el))return;const k=draftKey(el);if(k in S.drafts&&el.value!==S.drafts[k])el.value=S.drafts[k];
+      if(fk&&k===fk){el.focus({preventScroll:true});try{el.setSelectionRange(sel[0],sel[1])}catch(e){}}})}
+}
+function renderInner(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));
   const nr=nextRace();
   document.getElementById('nextRace').innerHTML=nr?`${esc(nr.name.split(' ')[0])} in <b>${dBetween(today,nr.date)}</b> days`:'Season complete';
@@ -1490,11 +1505,11 @@ async function decide(sid,act,card){
       if(st){const {_id,...body}=st;await S.db.doc('settings/athlete').set({...body,updatedAt:now})}
       await S.db.doc('suggestions/'+sid).update({status:rej.length?'partially approved':'approved',decision:{at:now,accepted:acc.map(c=>c.cid),rejected:rej.map(c=>c.cid),comment}});
     }
-    msg.innerHTML='<div class="okmsg">Saved.</div>';
+    clearDraft(card.querySelector('[data-com]'));msg.innerHTML='<div class="okmsg">Saved.</div>';
   }catch(e){msg.innerHTML=`<div class="err">${esc(e.message||e.code||e)}</div>`;btns.forEach(b=>b.disabled=false)}finally{S.busy=false}
 }
 async function addNote(){const t=document.getElementById('noteTxt'),m=document.getElementById('noteMsg'),txt=t.value.trim();if(!txt)return;
-  try{await S.db.collection('notes').add({text:txt,createdAt:new Date().toISOString(),status:'open'});t.value='';m.innerHTML='<span class="okmsg">Saved</span>'}catch(e){m.innerHTML=`<span class="err">${esc(e.message||e.code)}</span>`}}
+  try{await S.db.collection('notes').add({text:txt,createdAt:new Date().toISOString(),status:'open'});clearDraft(t);t.value='';m.innerHTML='<span class="okmsg">Saved</span>'}catch(e){m.innerHTML=`<span class="err">${esc(e.message||e.code)}</span>`}}
 
 // ================================================================== GARMIN
 // ================================================================== INSIGHTS (Garmin tab): coach analysis + manual refresh
