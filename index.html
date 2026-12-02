@@ -13,9 +13,9 @@
 :root{
   --bg:#0e1014;--card:#171a21;--card2:#1e222b;--line:#2a2f3a;--grid:#242934;--text:#eceef2;--sub:#b9bfca;--muted:#8d95a3;
   --accent:#c6f432;
-  /* sport palette — validated (dark, surface #171a21, adjacent order swim·run·bike·strength·brick) */
-  --swim:#3987e5;--run:#d95926;--bike:#199e70;--strength:#c98500;--brick:#d55181;--race:#c6f432;
-  --good:#22c55e;--warn:#eab308;--crit:#ef4444;
+  /* sport palette — colour-blind safe (Okabe-Ito based: no red/green pairs, each colour differs in lightness too) (dark, surface #171a21, adjacent order swim·run·bike·strength·brick) */
+  --swim:#56b4e9;--run:#e69f00;--bike:#cc79a7;--strength:#b9b2a3;--brick:#2b6fd6;--race:#c6f432;
+  --good:#3fa7ff;--warn:#f0c400;--crit:#e0457b;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -374,10 +374,10 @@ const SPORTS=['swim','run','bike','strength','brick'];
 const SP={swim:['Swim','var(--swim)'],run:['Run','var(--run)'],bike:['Bike','var(--bike)'],strength:['Strength','var(--strength)'],brick:['Brick','var(--brick)'],race:['Race','var(--race)']};
 const BLOCKS=[
   {name:'Recovery',from:'2026-11-16',to:'2026-11-29',col:'#5b6372',why:'Heal from Larnaka. Strength-only first week, then easy running and a first swim test.',targets:['Pain-free easy running','Swim baseline']},
-  {name:'Base',from:'2026-11-30',to:'2027-02-21',col:'#2f8f5f',why:'12 weeks to build the body without a race: 6 sessions/week, runs almost all easy (hill sprints from Jan, one threshold run from late Jan), swim skills 2×/week, one full strength session. Ends with a 5K fitness check.',targets:['400 m swim non-stop','Long run 16 km easy','5K fitness check']},
-  {name:'Half block',from:'2027-02-22',to:'2027-05-16',col:'#c98500',why:'Threshold & HM-pace volume for Riga. 7 sessions only in loaded weeks. Kaunas = rehearsal, Riga = A race. Bike starts after Kaunas.',targets:['750 m swim non-stop','@kaunas','@riga']},
-  {name:'Tri block',from:'2027-05-17',to:'2027-06-27',col:'#3987e5',why:'Bike training, bricks and 4 open-water swims for the Trakai debut.',targets:['750 m open water','Bricks without leg panic','Finish Trakai']},
-  {name:'Marathon block',from:'2027-06-28',to:'2027-09-12',col:'#d55181',why:'MP volume and long runs to 32 km for Tallinn — 5 runs + strength, 2 quality runs a week.',targets:['32 km long run','@tallinn']},
+  {name:'Base',from:'2026-11-30',to:'2027-02-21',col:'#2a6fb0',why:'12 weeks to build the body without a race: 6 sessions/week, runs almost all easy (hill sprints from Jan, one threshold run from late Jan), swim skills 2×/week, one full strength session. Ends with a 5K fitness check.',targets:['400 m swim non-stop','Long run 16 km easy','5K fitness check']},
+  {name:'Half block',from:'2027-02-22',to:'2027-05-16',col:'#b06a00',why:'Threshold & HM-pace volume for Riga. 7 sessions only in loaded weeks. Kaunas = rehearsal, Riga = A race. Bike starts after Kaunas.',targets:['750 m swim non-stop','@kaunas','@riga']},
+  {name:'Tri block',from:'2027-05-17',to:'2027-06-27',col:'#6b5fb5',why:'Bike training, bricks and 4 open-water swims for the Trakai debut.',targets:['750 m open water','Bricks without leg panic','Finish Trakai']},
+  {name:'Marathon block',from:'2027-06-28',to:'2027-09-12',col:'#a8457e',why:'MP volume and long runs to 32 km for Tallinn — 5 runs + strength, 2 quality runs a week.',targets:['32 km long run','@tallinn']},
 ];
 // coaching library by workout kind (used for the detail sheet)
 const KIND={
@@ -948,7 +948,7 @@ function parseStep(s,sport){
   if((type==='warm'||type==='cool')&&inten>2)inten=1;
   return {lbl,name:name.replace(/^./,c=>c.toUpperCase()),vol,rest,tok:tk[0]||'',toks:[...new Set(tk)].slice(0,3),zone,rir,txt,type,inten};
 }
-function stepCol(b,sp){return b.type==='warm'||b.type==='cool'?'#7b86b8':b.type==='drill'?'#9b7bf0':b.type==='ex'||b.type==='circuit'||b.type==='acc'?(SP[sp]||['','#888'])[1]:sp==='swim'&&b.inten<3?'#3987e5':icol(b.inten)}
+function stepCol(b,sp){return b.type==='warm'||b.type==='cool'?'#7b86b8':b.type==='drill'?'#9b7bf0':b.type==='ex'||b.type==='circuit'||b.type==='acc'?(SP[sp]||['','#888'])[1]:sp==='swim'&&b.inten<3?'#56b4e9':icol(b.inten)}
 function stepSegs(b,sport){
   if(b.type==='info'||sport==='strength')return [];
   const pm=(b.tok&&paceMin(b.tok))||(sport==='bike'?2:6);
@@ -1682,7 +1682,7 @@ function ratioScale(r){
   const lab=r<0.8?'Rebuilding — below your usual load':r<=1.3?'Sweet spot — productive and safe':r<=1.5?'Ramping fast — hold here':'Too fast — injury risk';
   const col=r<0.8?'#7fb4f0':r<=1.3?'var(--good)':r<=1.5?'var(--warn)':'var(--crit)';
   return `<div class="row between"><b>Training load</b><span class="mono" style="color:${col}">${r1(r,2)}</span></div>
-   <div class="rs"><i style="left:0;width:40%;background:#7fb4f055"></i><i style="left:40%;width:25%;background:#22c55e66"></i><i style="left:65%;width:10%;background:#eab30866"></i><i style="left:75%;width:25%;background:#ef444455"></i><b style="left:${p(r)}%"></b></div>
+   <div class="rs"><i style="left:0;width:40%;background:#7fb4f055"></i><i style="left:40%;width:25%;background:#3fa7ff66"></i><i style="left:65%;width:10%;background:#f0c40066"></i><i style="left:75%;width:25%;background:#e0457b55"></i><b style="left:${p(r)}%"></b></div>
    <div class="row between tiny muted"><span>0</span><span>0.8</span><span>1.3</span><span>1.5</span><span>2.0</span></div><div class="small" style="color:${col};margin-top:2px">${lab}</div>`;
 }
 function intBar(a){
