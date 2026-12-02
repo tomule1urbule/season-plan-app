@@ -1459,7 +1459,7 @@ function vReview(){
     <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">${(s.changes||[]).length?'<button class="btn p" data-act="approve">Approve selected</button><button class="btn d" data-act="reject">Reject all</button>':'<button class="btn p" data-act="ack">Got it</button>'}</div><div data-msg></div></div>`}).join('');
   const H=past.map(s=>{const cls=s.status==='approved'?'s-approved':s.status==='rejected'?'s-rejected':'s-partial';
     return `<div class="card"><div class="row between"><span class="status ${cls}">${esc(s.status)}</span><span class="small muted">${esc((s.createdAt||'').slice(0,10))}</span></div><div style="margin-top:6px;font-weight:600">${esc(s.headline||'')}</div>${s.decision&&s.decision.comment?`<div class="small muted" style="margin-top:4px">Your comment: ${esc(s.decision.comment)}</div>`:''}</div>`}).join('');
-  const N=S.notes.slice().sort((a,b)=>a.createdAt<b.createdAt?1:-1).slice(0,8).map(n=>`<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><span class="muted mono">${esc((n.createdAt||'').slice(0,10))}</span> ${esc(n.text)} ${n.status==='read'?'<span class="tiny st-done">· read by coach</span>':''}</div>`).join('');
+  const N=S.notes.slice().sort((a,b)=>a.createdAt<b.createdAt?1:-1).slice(0,8).map(n=>`<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><span class="muted mono">${esc((n.createdAt||'').slice(0,10))}</span> ${esc(n.text)} ${n.status==='read'?'<span class="tiny st-done">· read by coach</span>':`<button class="btn sm" style="float:right;padding:0 8px" title="Delete note" onclick="delNote('${esc(n._id)}')">×</button>`}</div>`).join('');
   const V7C=v7Card();const V6C=V7C?'':v6Card();const SWC=(V6C||V7C)?'':swimI1Card();
   return `${V7C}${V6C}${SWC}${P||(SWC||V6C||V7C?'':'<div class="card empty">No pending changes. Next check: Sunday 19:00.</div>')}
   <div class="card"><h2 style="font-size:17px">Note for the coach</h2><div class="small muted" style="margin:4px 0 8px">Sore calf, travel, bad nights with the baby, a race result — the Sunday check reads these before suggesting anything.</div>
@@ -1508,8 +1508,12 @@ async function decide(sid,act,card){
     clearDraft(card.querySelector('[data-com]'));msg.innerHTML='<div class="okmsg">Saved.</div>';
   }catch(e){msg.innerHTML=`<div class="err">${esc(e.message||e.code||e)}</div>`;btns.forEach(b=>b.disabled=false)}finally{S.busy=false}
 }
-async function addNote(){const t=document.getElementById('noteTxt'),m=document.getElementById('noteMsg'),txt=t.value.trim();if(!txt)return;
-  try{await S.db.collection('notes').add({text:txt,createdAt:new Date().toISOString(),status:'open'});clearDraft(t);t.value='';m.innerHTML='<span class="okmsg">Saved</span>'}catch(e){m.innerHTML=`<span class="err">${esc(e.message||e.code)}</span>`}}
+async function addNote(){const t=document.getElementById('noteTxt'),txt=t.value.trim();if(!txt||S.noteBusy)return;
+  // clear box + draft BEFORE saving: the save redraws the screen, so the old box element is gone afterwards
+  S.noteBusy=true;clearDraft(t);t.value='';const msg=h=>{const m=document.getElementById('noteMsg');if(m)m.innerHTML=h};
+  try{await S.db.collection('notes').add({text:txt,createdAt:new Date().toISOString(),status:'open'});msg('<span class="okmsg">Saved</span>')}
+  catch(e){const b=document.getElementById('noteTxt');if(b&&!b.value){b.value=txt;S.drafts['#noteTxt']=txt}msg(`<span class="err">${esc(e.message||e.code)}</span>`)}finally{S.noteBusy=false}}
+async function delNote(id){if(!confirm('Delete this note?'))return;try{await S.db.doc('notes/'+id).delete()}catch(e){alert(e.message||e.code)}}
 
 // ================================================================== GARMIN
 // ================================================================== INSIGHTS (Garmin tab): coach analysis + manual refresh
