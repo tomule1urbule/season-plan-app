@@ -625,13 +625,15 @@ function vWeek(){
 }
 
 // ================================================================== SEND TO GARMIN
-// The app queues workouts in garmin/<workoutId>; the "Send workouts to Garmin" task on Tomas's PC
+// The app queues workouts in garmin/<workoutId>; the "Daily sync" task on Tomas's PC (also writes session reviews)
 // builds them with the Garmin connector, schedules them on the date (watch picks them up at next sync)
 // and writes back status "sent" + Garmin ids. A changed workout shows "changed — resend".
-const GM_TASK_URL='https://claude.ai/scheduled-task/trig_01KZfwp49WZZn5fdApAdeS2n';
+// One "Daily sync" task (9 Dec 2026) does Garmin sending + session reviews + the Sunday-check safety net.
+const SYNC_TASK_URL='https://claude.ai/scheduled-task/trig_01NBU9VAQjDGJ2oB2gZ3Zrrm';
+const GM_TASK_URL=SYNC_TASK_URL;
 // Auto-send: the app queues the next GM_AUTO_DAYS of workouts by itself (new, changed, moved) and asks Garmin to
 // remove workouts that were dropped from the plan. The PC task runs on its own at these Vilnius times.
-const GM_SLOTS=[[5,53],[13,53],[20,53]],GM_AUTO_DAYS=7;
+const GM_SLOTS=[[5,53],[13,53],[21,53]],GM_AUTO_DAYS=7;
 function gmNextSlot(from){const f=new Date(from);for(let k=0;k<3;k++)for(const [h,m] of GM_SLOTS){const d=new Date(f);d.setDate(d.getDate()+k);d.setHours(h,m,0,0);if(d>f)return d}return f}
 const hhmm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 function gmSnap(x){return {id:x.id,date:x.date,sport:x.sport,kind:x.kind||'',title:x.title||'',dur:x.dur||null,km:x.km||null,
@@ -650,12 +652,12 @@ function gmWoBar(x){
   if(x.date<today)return r.s==='sent'?`<div class="gmb"><div class="tiny gm-ok">⌚ Was on your Garmin</div></div>`:'';
   const auto=x.date<=addD(today,GM_AUTO_DAYS),nxt=hhmm(gmNextSlot(new Date()));
   const t={none:[auto?`Goes to your watch automatically at ${nxt}`:`Sent automatically ${GM_AUTO_DAYS} days ahead`,''],
-    sending:[`Queued · goes to your watch at ${r.due?hhmm(r.due):nxt} (PC on, Claude app open). Need it sooner? Tap <b>Send now</b>, then <b>Run now</b>.`,'gm-run'],
-    stuck:['The auto-send didn\'t pick this up. Is your PC on with the Claude app open? Tap Send now to retry.','gm-err'],
+    sending:[`Queued · goes to your watch at ${r.due?hhmm(r.due):nxt} (PC on, Claude app open). Need it sooner? Tap <b>Sync now</b>, then <b>Run now</b>.`,'gm-run'],
+    stuck:['The sync didn\'t pick this up. Is your PC on with the Claude app open? Tap Sync now to retry.','gm-err'],
     error:[esc(g.error||'Sending failed.'),'gm-err'],
     sent:[`On your Garmin calendar · sent ${g.sentAt?fmtD(g.sentAt.slice(0,10)):''}${g.note?' · '+esc(g.note):''}`,'gm-ok'],
     changed:[`Changed since it was sent — the new version goes to your watch at ${nxt}`,'gm-chg']}[r.s];
-  const lbl=r.s==='sent'?'Resend':'⌚ Send now';
+  const lbl=r.s==='sent'?'Resend':'↻ Sync now';
   return `<div class="gmb"><div class="tiny ${t[1]}">${t[0]}</div><button class="btn ${r.s==='sent'?'':'p'} sm" style="flex:none" onclick="gmSend(['${x.id}'])">${lbl}</button></div>`;
 }
 function gmWeekBar(w){
@@ -663,15 +665,15 @@ function gmWeekBar(w){
   const st=ws.map(x=>gmState(x).s);const todo=ws.filter((x,i)=>st[i]!=='sent');
   const q=st.filter(s=>s==='sending').length,sent=st.filter(s=>s==='sent').length,bad=st.filter(s=>s==='error'||s==='stuck').length;
   const nxt=hhmm(gmNextSlot(new Date()));
-  const msg=sent===ws.length?`All ${sent} upcoming workouts are on your Garmin`:q?`${sent} of ${ws.length} on your Garmin · ${q} queued for the auto-send at ${nxt}`:`${sent} of ${ws.length} upcoming workouts on your Garmin${bad?` · ${bad} failed`:''} · auto-send ${nxt}`;
+  const msg=sent===ws.length?`All ${sent} upcoming workouts are on your Garmin`:q?`${sent} of ${ws.length} on your Garmin · ${q} queued for the sync at ${nxt}`:`${sent} of ${ws.length} upcoming workouts on your Garmin${bad?` · ${bad} failed`:''} · next sync ${nxt}`;
   const cls=bad?'gm-err':q?'gm-run':sent===ws.length?'gm-ok':'muted';
-  return `<div class="gmb"><div class="tiny ${cls}">⌚ ${msg}</div>${todo.length?`<button class="btn p sm" style="flex:none" onclick="gmSend(${esc(JSON.stringify(todo.map(x=>x.id)))})">Send now</button>`:''}</div>`;
+  return `<div class="gmb"><div class="tiny ${cls}">⌚ ${msg}</div>${todo.length?`<button class="btn p sm" style="flex:none" onclick="gmSend(${esc(JSON.stringify(todo.map(x=>x.id)))})">↻ Sync now</button>`:''}</div>`;
 }
 function gmOps(xs){const now=new Date().toISOString();
   return xs.map(x=>{const old=S.garmin[x.id]||{};const prev=old.garminWorkoutId?{garminWorkoutId:old.garminWorkoutId,garminWorkoutId2:old.garminWorkoutId2||null,scheduledId:old.scheduledId||null,date:old.date}:(old.prev||null);
     const d={workoutId:x.id,date:x.date,status:'queued',requestedAt:now,fp:gmFp(x),snapshot:gmSnap(x)};if(prev)d.prev=prev;
     S.garmin[x.id]=d;return {op:'set',path:'garmin/'+x.id,data:d}})}
-// "Send now": queue + open the task so it runs straight away (otherwise the next auto-send picks it up)
+// "Sync now": queue + open the Daily sync task so it runs straight away (otherwise the next sync picks it up)
 async function gmSend(ids){
   const xs=ids.map(findWo).filter(gmSendable);if(!xs.length)return;
   window.open(GM_TASK_URL,'_blank');   // open first: browsers block pop-ups after an await
@@ -2065,12 +2067,12 @@ function sLastBox(x){if(!x||x.sport!=='strength')return '';const rows=(x.steps||
   return rows?`<div class="card" style="margin-top:10px"><h3 class="rdh">Last time</h3>${rows}<div class="tiny muted" style="margin-top:4px">From your Garmin sets. Level reps at the top of the range → add 1–2 kg.</div></div>`:''}
 
 // ================================================================== SESSION REVIEWS
-// Planned vs done + execution rating per session, written by the "Session reviews" task into reviews/<workoutId>.
+// Planned vs done + execution rating per session, written by the "Daily sync" task into reviews/<workoutId>.
 // rating = 0.4 × completion + 0.4 × intensity + 0.2 × structure (each 0–10). Missed sessions have no rating.
-const REVIEW_TASK_URL='https://claude.ai/scheduled-task/trig_01A1Mpp4SFcmd4XAr7evoakp';
+const REVIEW_TASK_URL=SYNC_TASK_URL;
 function rvNow(){const r={requestedAt:new Date().toISOString()};S.rvReq=r;window.open(REVIEW_TASK_URL,'_blank');try{S.db.doc('meta/review').set(r)}catch(e){}render()}
 function rvBtn(){const t=S.rvReq&&S.rvReq.requestedAt;const mins=t?(Date.now()-new Date(t))/6e4:99;
-  return `<button class="btn p sm" style="margin-top:10px" onclick="rvNow()">↻ Review now</button>${mins<30?`<div class="tiny muted" style="margin-top:6px">Last requested ${new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} — press Run now on the task page; reviews appear in ~5–15 min. You can tap again any time.</div>`:''}`}
+  return `<button class="btn p sm" style="margin-top:10px" onclick="rvNow()">↻ Sync now</button>${mins<30?`<div class="tiny muted" style="margin-top:6px">Last requested ${new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} — press Run now on the task page; reviews appear in ~5–15 min. You can tap again any time.</div>`:''}`}
 const rvOf=id=>(S.reviews||{})[id];
 const rvCol=r=>r==null?'var(--muted)':r>=8.5?'var(--good)':r>=7?'var(--accent)':r>=5?'var(--warn)':'var(--crit)';
 const rvFmt=r=>r==null?'—':(+r).toFixed(1).replace(/\.0$/,'');
@@ -2081,7 +2083,7 @@ const RV_OK={good:['✓','var(--good)'],close:['≈','var(--warn)'],off:['✕','
 function rvCard(x){
   const v=rvOf(x.id);const m=(typeof matchAll==='function'?matchAll():{})[x.id]||{};
   if(!v){if(!['done','shifted'].includes(m.st))return '';
-    return `<div class="rvbox"><div class="row between" style="gap:10px"><div><b>Session review</b><div class="tiny muted">Planned vs done and an execution rating appear here within a few hours of your Garmin sync (checked 10:17, 14:17, 22:17).</div></div></div>${rvBtn()}</div>`}
+    return `<div class="rvbox"><div class="row between" style="gap:10px"><div><b>Session review</b><div class="tiny muted">Planned vs done and an execution rating appear here within a few hours of your Garmin sync (synced 05:53, 13:53, 21:53).</div></div></div>${rvBtn()}</div>`}
   if(v.status==='missed')return `<div class="rvbox miss"><b style="color:var(--crit)">✕ ${esc(v.headline||'Missed')}</b>${v.summary?`<div class="small muted" style="margin-top:4px">${esc(v.summary)}</div>`:''}</div>`;
   const P=v.parts||{};const part=(l,n)=>n==null?'':`<div class="rvp"><span>${l}</span><div class="bar"><i style="width:${Math.max(0,Math.min(10,n))*10}%;background:${rvCol(n)}"></i></div><b class="mono">${rvFmt(n)}</b></div>`;
   const rows=(v.rows||[]).map(r=>{const k=RV_OK[r.ok]||['·','var(--muted)'];return `<tr><td>${esc(r.item||'')}</td><td class="mono muted">${esc(r.plan||'')}</td><td class="mono">${esc(r.done||'')}</td><td style="color:${k[1]};text-align:center;font-weight:700">${k[0]}</td></tr>`}).join('');
@@ -2093,7 +2095,7 @@ function rvCard(x){
     ${rows?`<table class="rdt rvt"><tr class="tiny muted"><td></td><td>Plan</td><td>Done</td><td></td></tr>${rows}</table>`:''}
     ${ul('Went well',v.good,'var(--good)')}${ul('Next time',v.improve,'var(--warn)')}
     <details class="tiny muted" style="margin-top:8px"><summary>How the rating works</summary>Rating = 40 % completion (volume vs plan) + 40 % intensity (paces, zones or reps-in-reserve matched the purpose) + 20 % structure (steps, reps and recoveries as written). 8.5+ green · 7+ good · 5–7 partly off plan · under 5 off plan.</details></div>`}
-// ---------- swim tracking: 4 numbers per swim, written by the "Session reviews" task into reviews/<id>.swim
+// ---------- swim tracking: 4 numbers per swim, written by the "Daily sync" task into reviews/<id>.swim
 // {distanceM, longestM (longest non-stop swim), pace100 ("3:35"), stops (mid-set wall stops), swolf, usable:false if the watch lengths were wrong}
 function rvSwimTiles(v){const w=v&&v.swim;if(!w)return '';if(w.usable===false)return `<div class="tiny muted" style="margin-top:8px">Swim numbers: watch lengths unusable for this swim${w.note?' — '+esc(w.note):''}.</div>`;
   const t=(val,l)=>`<div class="tile"><div class="v" style="font-size:15px">${val}</div><div class="l">${l}</div></div>`;
