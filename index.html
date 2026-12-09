@@ -482,6 +482,13 @@ function matchAll(){
       if(hit){used.add(hit._i);res[p.id]={st,act:hit}}else res[p.id]={st:p.date===today?'future':'missed'};
     }
   }
+  // Mid-week the activity list (actuals/*) only arrives with the Sunday check, but the Daily sync reviews each session
+  // within hours. Use the review so the week counter and done/missed ticks are current (Tomas, 9 Dec 2026).
+  for(const w of weekList())for(const p of (w.workouts||[])){
+    const v=(S.reviews||{})[p.id],r=res[p.id];if(!v||!r||r.st==='done'||r.st==='shifted')continue;
+    if(v.status==='done'||v.status==='swapped'){const ad=v.actDate||p.date;res[p.id]={st:ad===p.date?'done':'shifted',act:{date:ad,sport:p.sport},fromReview:true}}
+    else if(v.status==='missed'&&r.st==='nodata'&&p.date<today)res[p.id]={st:'missed',fromReview:true};
+  }
   return res;
 }
 
