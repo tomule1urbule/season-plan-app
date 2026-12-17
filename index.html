@@ -245,6 +245,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .sx{font-size:13px;font-weight:600}
 .wstat{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin-top:8px;color:var(--sub);font-size:13.5px}
 .wstat b{font-family:"Bricolage Grotesque";font-size:20px;color:var(--text);font-weight:800;margin-right:2px}
+.wstat i.pre{font-style:normal;color:var(--sub)}
 .goal1{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text);background:rgba(198,244,50,.09);border:1px solid rgba(198,244,50,.28);border-radius:12px;padding:8px 11px;margin:10px 0 2px}
 .goal1 svg{flex:none;color:var(--accent)}
 .tl{display:flex;flex-direction:column;gap:6px;margin-top:12px}
@@ -465,8 +466,8 @@ const weekList=()=>Object.values(S.weeks).sort((a,b)=>a.weekStart<b.weekStart?-1
 function curIdx(){const L=weekList();const m=mondayOf(today);let i=L.findIndex(w=>w.weekStart===m);if(i<0)i=L.length&&today<L[0].weekStart?0:L.length-1;return Math.max(0,i)}
 function nextRace(){return RACE_ORDER.map(k=>({k,...RT()[k]})).find(r=>r.date&&r.date>=today)}
 const allWorkouts=()=>weekList().flatMap(w=>w.workouts||[]);
-const estKm=x=>x.km||(x.sport==='run'?(x.dur||0)/6.1:0);
-function plannedHrs(x){if(x.dur)return x.dur/60;if(x.sport==='race')return x.km?x.km*5.2/60:1.4;return 0}
+const estKm=x=>{const t=planTotals(x);return t.km||(x.sport==='run'?(t.dur||0)/6.1:0)};
+function plannedHrs(x){const d=planTotals(x).dur;if(d)return d/60;if(x.sport==='race')return x.km?x.km*5.2/60:1.4;return 0}
 function sportOf(x){return x.sport==='race'?(x.km?'run':'brick'):x.sport}
 // match planned workouts to Garmin activities: same day, else ±1 day (shifted)
 function matchAll(){
@@ -592,7 +593,7 @@ function heroToday(w){
   let body;
   if(!inWeek){body=`<h2>${esc(w.focus)}</h2>`}
   else if(todays.length){const x=todays.find(y=>y.key)||todays[0];const first=(x.steps&&x.steps.length)?(x.steps.length>=3?x.steps[1][1]:x.steps[0][1]):x.details;
-    body=`<h2>${esc(x.title)}</h2><div class="meta">${x.dur?`<span><b>${x.dur}</b> min</span>`:''}${x.km?`<span><b>${x.km}</b> km</span>`:''}${todays.length>1?`<span>+ ${esc(todays.filter(y=>y!==x).map(y=>y.title).join(', '))}</span>`:''}</div>
+    const T_=planTotals(x),D_=ptDistLabel(x);body=`<h2>${esc(x.title)}</h2><div class="meta">${T_.dur?`<span><b>${T_.dur}</b> min</span>`:''}${D_?`<span>${D_.pre}<b>${D_.num}</b> ${D_.unit}${D_.post}</span>`:''}${todays.length>1?`<span>+ ${esc(todays.filter(y=>y!==x).map(y=>y.title).join(', '))}</span>`:''}</div>
       ${(M[x.id]||{}).st==='done'?`<div class="lead"><b style="color:var(--good)">✓ Done</b> — ${(()=>{const a=M[x.id].act;return esc([a.km?(+a.km).toFixed(1)+' km':'',a.min?Math.round(a.min)+' min':'',a.avgHr?a.avgHr+' bpm':''].filter(Boolean).join(' · '))})()}</div>`:profileSvg(x,{h:30,mini:true})}<button class="go" onclick="openWo('${x.id}')">Open session</button>`}
   else body=`<h2>Rest day</h2>${nextW?`<div class="lead">Next: <b>${esc(nextW.title)}</b> · ${fmtD(nextW.date)}</div><button class="go" onclick="openWo('${nextW.id}')">Preview</button>`:''}`;
   return `<section class="hero"><div class="when">${label}</div>${body}${heroViz(w)}</section>`;
@@ -606,7 +607,7 @@ let M={};
 const DI=x=>(!x.changedBy&&S.desc.items[x.id])||{};const DK=x=>S.desc.kinds[x.kind]||{};
 function woCard(x){
   const [lbl,col]=SP[x.sport]||['',"#555"];
-  const meta=x.sport==='race'?(x.km?x.km+' km':'Tri'):(x.km?x.km+' km':(x.dur?x.dur+"'":''));
+  const meta=x.sport==='race'?(x.km?x.km+' km':'Tri'):(ptDistText(x)||(planTotals(x).dur?planTotals(x).dur+"'":''));
   const m=M[x.id]||{};const st=m.st==='done'?'<span class="tiny st-done">✓ done</span>':m.st==='shifted'?'<span class="tiny st-shift">✓ moved</span>':m.st==='missed'?'<span class="tiny st-miss">✕ missed</span>':'';
   const first=(x.steps&&x.steps.length)?x.steps.map(s=>s[1]).filter((_,i,a)=>a.length<3||i===1||a.length===1).slice(0,1)[0]:x.details;
   return `<button class="wo" style="--c:${col}" onclick="openWo('${x.id}')"><span class="ic">${ICON[x.sport]||''}</span><div>
@@ -721,7 +722,25 @@ async function swimWu100(){
   try{await S.db.batch(ops);S.settings={...S.settings,swimWarmup:'wu100'}}catch(e){swWuDone=false;console.error('swim wu100',e)}
   render();
 }
+// Keeps the stored km / min of upcoming sessions (and a swim's "At a glance" total) equal to what the steps add up to,
+// so the Sunday check, Garmin snapshots and every screen read the same numbers. Runs once per app load.
+let totFixDone=false;
+async function totalsFix(){
+  if(totFixDone)return;totFixDone=true;const ops=[];
+  for(const w of weekList()){let ch=false;
+    const wo=(w.workouts||[]).map(x=>{if(x.date<today||x.sport==='strength'||x.sport==='race')return x;const t=planTotals(x);if(!t.fromSteps)return x;
+      const y={...x};if(t.km&&t.km!==(x.km||null)&&(x.sport==='swim'||x.km))y.km=t.km;if(t.dur&&t.dur!==x.dur)y.dur=t.dur;
+      if(x.sport==='swim'&&t.km){const mm=Math.round(t.km*1000);y.steps=(x.steps||[]).map(s=>{if(s[0]!=='At a glance')return s;
+        const nt=s[1].replace(/\((?:≈|about)\s*[\d.,]+\s*m\)/i,`(${t.upTo?'up to ':'≈ '}${mm} m${t.openTest?' + test':''})`).replace(/About [\d.,]+ m\b/,`About ${mm} m`);
+        if(nt!==s[1]&&y.details)y.details=y.details.split(s[1]).join(nt);return nt===s[1]?s:[s[0],nt]})}
+      if(JSON.stringify(y)===JSON.stringify(x))return x;ch=true;return y});
+    if(ch){const {_id,...bb}=w;S.weeks[w.weekStart]={...w,workouts:wo};ops.push({op:'set',path:'weeks/'+w.weekStart,data:{...bb,workouts:wo}})}}
+  if(!ops.length)return;
+  try{await S.db.batch(ops)}catch(e){totFixDone=false;console.error('totals fix',e)}
+  render();
+}
 async function gmAuto(){
+  if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await totalsFix();
   if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await paceFix();
   if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await swimWu100();
   if(gmAutoBusy||!S.db||!S.db.fresh||!S.db.fresh()||!S.settings||!S.settings.raceTargets||!weekList().length)return;
@@ -972,6 +991,49 @@ function stepSegs(b,sport){
   if(b.type==='warm'||b.type==='cool')return [{m:sport==='swim'?4:8,i:1,c:stepCol(b,sport)}];
   return [];
 }
+// Header totals worked out from the steps, so the numbers at the top always match the steps below.
+// Swims: distance from every step (drills included; rounds like "3× (4×100 m)" multiplied). Runs/bike:
+// distance when every step is a distance, time when every step is a time (reps + recoveries included).
+const PT_SKIP=/^(goal|at a glance|total|note it|fuel|before you start|watch|segment|result)$/i;
+function ptDist(s){ // metres written in a piece of text: "6×100 m + 200 m", "2×50 m (20 s rest) + 1×75 m"
+  let m=0;for(const a of String(s).matchAll(/(?:(\d+)\s*[×x]\s*)?(\d+(?:[.,]\d+)?)\s*(km|m)\b(?!\s*(?:per|\/))/g))m+=(a[1]?+a[1]:1)*parseFloat(a[2].replace(',','.'))*(a[3]==='km'?1000:1);return m}
+function ptSec(q,u){return q*(/^(s|″|")$/.test(u)?1:60)}
+function planTotals(x){
+  const out={km:x&&x.km||null,dur:x&&x.dur||null,upTo:false,openTest:false,fromSteps:false};
+  if(!x||!x.steps||!x.steps.length||x.sport==='strength'||x.sport==='race')return out;
+  const sp=x.sport==='brick'?'bike':x.sport;
+  let m=0,sec=0,n=0,allD=true,allT=true;
+  for(const s of x.steps){
+    const b=parseStep(s,sp);const lbl=String(s[0]||'').replace(/^\d+[a-z]?\s*·\s*/,'');const txt=String(s[1]||'');
+    if(b.type==='info'||PT_SKIP.test(b.lbl)||/^last\b/i.test(txt))continue;
+    const test=/\btest\b|max non-stop/i.test(lbl)||/as (?:far|long) as you can/i.test(txt);
+    if(sp==='swim'){
+      const rounds=(lbl.match(/(\d+)\s*[×x]\s*\(/)||txt.match(/^(\d+)\s*rounds?\b/i)||lbl.match(/(\d+)\s*rounds?\b/i)||[])[1];
+      let d=ptDist(lbl.replace(/(\d+)\s*[×x]\s*\(/,'('));
+      if(!d&&!test&&!/\bthe last\b/i.test(txt)){const first=txt.split(/\s·\s|\.\s/)[0];if(!/speed|pace|per 25|lengths? of/i.test(first))d=ptDist(first)}
+      if(test){if(d){if(/up to|at the most|as (?:far|long) as/i.test(lbl+' '+txt))out.upTo=true}else{out.openTest=true;n++;continue}}
+      if(d){m+=d*(rounds?+rounds:1);n++}
+      continue}
+    const v=b.vol.match(/^(?:(\d+)×)?([\d.,]+)(?:[–-][\d.,]+)?\s*(km|min|m|'|″|s)?/);
+    if(!v){allD=false;allT=false;continue}
+    n++;const reps=v[1]?+v[1]:1,q=parseFloat(v[2].replace(',','.'));const u=v[3]||"'";
+    if(u==='km'||u==='m'){m+=reps*q*(u==='km'?1000:1);allT=false;continue}
+    allD=false;sec+=reps*ptSec(q,u);
+    if(reps>1){const r=txt.match(/(\d+)(?:[–-](\d+))?\s*(s|″|"|'|min)\s*(?:rest|jog|walk|easy|back|recovery|standing)|\b(?:rest|jog|walk(?:\/jog)?)\s+(\d+)\s*(s|″|"|'|min)/i);
+      if(r)sec+=(reps-1)*ptSec(+(r[2]||r[1]||r[4]),r[3]||r[5])}
+    const st=txt.match(/\+\s*(\d+)\s*strides/i);if(st)sec+=+st[1]*80;
+  }
+  if(!n)return out;
+  if(m>0&&(sp==='swim'||allD)){out.km=Math.round(m)/1000;out.fromSteps=true}
+  if(sec>0&&allT){out.dur=Math.round(sec/60);out.fromSteps=true}
+  return out;
+}
+
+// Header label: swims in metres ("up to 800 m", "825 m + test"), others in km.
+function ptDistLabel(x){const t=planTotals(x);if(!t.km)return null;
+  if(x.sport==='swim'){const mm=Math.round(t.km*1000);return {pre:t.upTo?'up to ':'',num:String(mm),unit:'m',post:t.openTest?' + test':''}}
+  return {pre:'',num:String(+(+t.km).toFixed(2)),unit:'km',post:''}}
+function ptDistText(x){const d=ptDistLabel(x);return d?d.pre+d.num+' '+d.unit+d.post:''}
 function profileSvg(x,{h=58,mini=false}={}){
   if(x.sport==='strength'||!x.steps)return '';
   const sp=x.sport==='brick'?'bike':x.sport==='race'?'run':x.sport;
@@ -1015,7 +1077,7 @@ function openWo(id){
   const toks=[...new Set(((x.steps||[]).map(s=>s[1]).join(' ')+(x.details||'')).match(TOK)||[])].map(t=>t.slice(1,-1));
   const names={E:'Easy',ST:'Steady',K5:'5K (fitness)',M:'Marathon (fitness)',T:'Threshold',I:'Interval',R:'Repetition','10KG':'10K goal',HMG:'Half goal',MPG:'Marathon goal',SE:'Swim easy',SS:'Swim steady',SC:'Swim CSS',SF:'Swim fast',G10:'10K goal time',S10_5:'5 km split',S10s:'Start pace',GHM:'Half goal time',SHM10:'10 km split',SHM15:'15 km split',SHMs:'Start pace',GM:'Marathon goal time',SM21:'Halfway split',SM30:'30 km split',SMs:'Start pace'};
   const sv=stepsView(x);const goal=sv.goal||'';
-  const km=x.km?x.km+' km':(x.sport==='run'&&x.dur?'~'+Math.round(estKm(x))+' km':'');
+  const T_=planTotals(x),D_=ptDistLabel(x)||(x.sport==='run'&&T_.dur?{pre:'~',num:String(Math.round(estKm(x))),unit:'km',post:''}:null);
   const acc=(t,body,open)=>body?`<details class="acc"${open?' open':''}><summary>${t}</summary><div class="ab">${body}</div></details>`:'';
   const ul=l=>l&&l.length?`<ul>${l.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'';
   const sub=(t,b)=>b?`<div class="sub2">${t}</div>${b}`:'';
@@ -1027,7 +1089,7 @@ function openWo(id){
    <div class="row" style="gap:8px;margin-bottom:6px"><span class="sdot" style="--c:${col}"><i></i>${lbl}</span>${x.key?'<span class="tag key">KEY</span>':''}${x.slot?`<span class="tag slot">${x.slot}</span>`:''}</div>
    <h2>${esc(x.title)}</h2>
    <div class="wstat"><span class="muted">${fmtLong(x.date)}</span></div>
-   <div class="wstat">${x.dur?`<span><b>${x.dur}</b>min</span>`:''}${km?`<span><b>${km.replace(' km','')}</b>km</span>`:''}${intLabel(x)}</div>
+   <div class="wstat">${T_.dur?`<span><b>${T_.dur}</b>min</span>`:''}${D_?`<span>${D_.pre?`<i class="pre">${esc(D_.pre.trim())}</i> `:''}<b>${D_.num}</b>${D_.unit}${D_.post?` <i class="pre">${esc(D_.post.trim())}</i>`:''}</span>`:''}${intLabel(x)}</div>
    ${profileSvg(x)}
    ${goal?`<div class="goal1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>${fill(goal.replace(/^Phase goal:\s*/i,''))}</div>`:''}
    ${a?`<div class="donebox"><b style="color:var(--good)">✓</b><div>${m.st==='shifted'?'Done on '+fmtD(a.date):'Done'} · ${[a.km?(+a.km).toFixed(2)+' km':'',a.min?Math.round(a.min)+"'":'',a.pace?esc(a.pace):'',a.avgHr?a.avgHr+' bpm':''].filter(Boolean).join(' · ')}</div></div>`:m.st==='missed'?'<div class="donebox" style="background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3)"><b style="color:var(--crit)">✕</b><div>Not found in Garmin for this day</div></div>':''}
@@ -1309,7 +1371,7 @@ function vStats(){
 }
 
 // ================================================================== REVIEW
-function woLine(x){return x?`${esc(x.title)}${x.km?' · '+x.km+' km':x.dur?' · '+x.dur+"'":''} — <span class="muted">${esc(plain(x.details||(x.steps||[]).map(s=>s[1]).join(' · '))).slice(0,170)}</span>`:'—'}
+function woLine(x){return x?`${esc(x.title)}${ptDistText(x)?' · '+ptDistText(x):planTotals(x).dur?' · '+planTotals(x).dur+"'":''} — <span class="muted">${esc(plain(x.details||(x.steps||[]).map(s=>s[1]).join(' · '))).slice(0,170)}</span>`:'—'}
 function describeChange(c){
   const fs=o=>Object.entries(o||{}).map(([k,v])=>k==='goals'?Object.entries(v||{}).map(([g,p])=>`${g} ${p}`).join(', '):`${k==='vdot'?'VDOT':k} ${typeof v==='object'?JSON.stringify(v):v}`).join(', ')||'—';
   const day=d=>d?`${DOW[(parse(d).getDay()+6)%7]} ${fmtD(d)}`:'';
