@@ -545,7 +545,9 @@ function weekRing(w){
     const done=st==='done'||st==='shifted',miss=st==='missed',tod=x.date===today&&!done;
     const a=`<circle cx="60" cy="60" r="${R}" fill="none" stroke="${miss?'var(--crit)':col}" stroke-opacity="${done?1:miss?.45:tod?.95:.22}" stroke-width="${tod?13:11}" stroke-linecap="round" stroke-dasharray="${Math.max(1,seg)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"${tod?' class="pulse"':''}/>`;off+=seg+gap;return a}).join('');
   const done=xs.filter(x=>['done','shifted'].includes((M[x.id]||{}).st)).length;
-  return {svg:`<svg viewBox="0 0 120 120" class="ring" aria-label="${done} of ${xs.length} sessions done this week">${arcs}<text x="60" y="62" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="30" fill="#fff">${done}<tspan font-size="17" fill="#b9b0de">/${xs.length}</tspan></text><text x="60" y="80" text-anchor="middle" font-size="9.5" fill="#b9b0de" font-family="Figtree">done</text></svg>`,done,total:xs.length};
+  // Extra (unplanned) sessions count in the number done, so the ring can read 7/6 (Tomas, 17 Dec 2026)
+  const nx=extrasOfWeek(w).length,shown=done+nx;
+  return {svg:`<svg viewBox="0 0 120 120" class="ring" aria-label="${shown} sessions done this week${nx?` (${nx} extra)`:''}, ${xs.length} planned">${arcs}<text x="60" y="62" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="30" fill="${nx?'#c6f432':'#fff'}">${shown}<tspan font-size="17" fill="#b9b0de">/${xs.length}</tspan></text><text x="60" y="80" text-anchor="middle" font-size="9.5" fill="#b9b0de" font-family="Figtree">${nx?`done · ${nx} extra`:'done'}</text></svg>`,done,total:xs.length};
 }
 function heroStats(w){
   const a=S.actuals[w.weekStart];const plan=(w.workouts||[]).filter(x=>x.sport==='run'||x.sport==='race'&&x.km).reduce((s,x)=>s+estKm(x),0);
