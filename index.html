@@ -596,7 +596,7 @@ function heroToday(w){
   return `<section class="hero"><div class="when">${label}</div>${body}${heroViz(w)}</section>`;
 }
 function weekStrip(w){
-  let h='';for(let i=0;i<7;i++){const d=addD(w.weekStart,i);const xs=w.workouts.filter(x=>x.date===d);
+  const EX=extrasOfWeek(w);let h='';for(let i=0;i<7;i++){const d=addD(w.weekStart,i);const xs=w.workouts.filter(x=>x.date===d).concat(EX.filter(e=>e.date===d));
     h+=`<button class="${d===today?'on':''} ${d<today?'past':''}" onclick="document.getElementById('d-${d}').scrollIntoView({behavior:'smooth',block:'start'})"><div class="w">${DOW[i].slice(0,2)}</div><div class="n">${parse(d).getDate()}</div><div class="dots">${xs.map(x=>`<i style="background:${(SP[x.sport]||['','#666'])[1]}"></i>`).join('')}</div></button>`}
   return `<div class="strip" role="group" aria-label="Days this week">${h}</div>`;
 }
@@ -615,15 +615,15 @@ function vWeek(){
   M=matchAll();const L=weekList();if(S.weekIdx==null)S.weekIdx=curIdx();const w=L[S.weekIdx];if(!w)return '';
   let run=0,hrs=0,sw=0;(w.workouts||[]).forEach(x=>{run+=estKm(x)*(x.sport==='run'||x.sport==='race'&&x.km?1:0);hrs+=plannedHrs(x);if(x.sport==='swim')sw++});
   const a=S.actuals[w.weekStart];
-  let days='';
-  for(let i=0;i<7;i++){const d=addD(w.weekStart,i);const ws=w.workouts.filter(x=>x.date===d);
-    days+=`<div class="day ${d===today?'today':''} ${d<today?'past':''}" id="d-${d}" style="scroll-margin-top:12px"><div class="dn"><div class="w">${DOW[i]}</div><div class="n">${parse(d).getDate()}</div></div><div>${ws.length?ws.map(woCard).join(''):'<div class="restday">Rest</div>'}</div></div>`}
+  let days='';const EX=extrasOfWeek(w);
+  for(let i=0;i<7;i++){const d=addD(w.weekStart,i);const ws=w.workouts.filter(x=>x.date===d);const ex=EX.filter(e=>e.date===d);
+    days+=`<div class="day ${d===today?'today':''} ${d<today?'past':''}" id="d-${d}" style="scroll-margin-top:12px"><div class="dn"><div class="w">${DOW[i]}</div><div class="n">${parse(d).getDate()}</div></div><div>${ws.length||ex.length?ws.map(woCard).join('')+ex.map(exCard).join(''):'<div class="restday">Rest</div>'}</div></div>`}
   const blk=BLOCKS.find(b=>w.weekStart>=mondayOf(b.from)&&w.weekStart<=b.to)||{};
   return `<div class="wknav"><button onclick="S.weekIdx=Math.max(0,S.weekIdx-1);render()" aria-label="Previous week">‹</button>
     <div class="t"><div class="d">${fmtD(w.weekStart)} – ${fmtD(addD(w.weekStart,6))}</div><div class="small muted">Week ${S.weekIdx+1} of ${L.length}${S.weekIdx!==curIdx()?` · <a href="#" onclick="S.weekIdx=curIdx();render();return false">this week</a>`:''}</div></div>
     <button onclick="S.weekIdx=Math.min(${L.length-1},S.weekIdx+1);render()" aria-label="Next week">›</button></div>
   ${heroToday(w)}${weekStrip(w)}
-  <details class="wkc"><summary><span class="phase" style="background:${blk.col||'#333'}33;color:#eceef2;border-left:3px solid ${blk.col||'#555'}">${esc(blk.name||w.phase)}</span><span class="ws"><b>${w.workouts.length}</b> sessions · <b>~${Math.round(run)}</b> km · <b>${hrs.toFixed(1)}</b> h</span></summary>
+  <details class="wkc"><summary><span class="phase" style="background:${blk.col||'#333'}33;color:#eceef2;border-left:3px solid ${blk.col||'#555'}">${esc(blk.name||w.phase)}</span><span class="ws"><b>${w.workouts.length}</b> sessions${EX.length?` + <b>${EX.length}</b> extra`:''} · <b>~${Math.round(run)}</b> km · <b>${hrs.toFixed(1)}</b> h</span></summary>
     <div class="wb"><div style="font-weight:700">${esc(w.focus)}</div>${w.note?`<div class="note">${fill(w.note)}</div>`:''}
     <div class="totals"><div class="tot"><div class="v">${w.workouts.length}</div><div class="l">workouts</div></div><div class="tot"><div class="v">~${Math.round(run)}</div><div class="l">run km${a&&a.summary?` · did ${Math.round(a.summary.runKm||0)}`:''}</div></div><div class="tot"><div class="v">${hrs.toFixed(1)}</div><div class="l">hours${a&&a.summary?` · did ${(+a.summary.hours||0).toFixed(1)}`:''}</div></div><div class="tot"><div class="v">${sw}</div><div class="l">swims</div></div></div></div></details>
   <div class="card">${days}</div>
@@ -2108,7 +2108,8 @@ function rvSwimTiles(v){const w=v&&v.swim;if(!w)return '';if(w.usable===false)re
   const t=(val,l)=>`<div class="tile"><div class="v" style="font-size:15px">${val}</div><div class="l">${l}</div></div>`;
   return `<div class="tiles t4" style="margin-top:10px">${t(w.longestM!=null?w.longestM+' m':'—','Longest non-stop')}${t(w.pace100?esc(w.pace100):'—','Pace /100 m')}${t(w.stops!=null?w.stops:'—','Wall stops')}${t(w.swolf!=null?w.swolf:'—','SWOLF')}</div>`}
 function swimSection(){
-  const all=Object.values(S.reviews||{}).filter(v=>v&&v.sport==='swim'&&v.swim&&v.swim.usable!==false).sort((a,b)=>a.date<b.date?-1:1);
+  const all=Object.values(S.reviews||{}).filter(v=>v&&v.sport==='swim'&&v.swim&&v.swim.usable!==false)
+    .concat(allExtras().filter(e=>e.sport==='swim'&&e.swim&&e.swim.usable!==false&&e.swim.longestM!=null).map(e=>({...e,workoutId:'x:'+e.id}))).sort((a,b)=>a.date<b.date?-1:1);
   if(!all.length)return `<h2 class="sec">Swim progress</h2><div class="card small muted">After each swim the session review records 4 numbers: longest non-stop swim, pace per 100 m, wall stops and SWOLF. The Sunday check uses them to adjust your next swims (you approve every change).</div>`;
   const L=all[all.length-1],best=all.reduce((a,v)=>(+v.swim.longestM||0)>(+a.swim.longestM||0)?v:a,all[0]);
   const mx=Math.max(...all.map(v=>+v.swim.longestM||0),400);
@@ -2146,6 +2147,38 @@ function rvStats(){
   if(db)db.insertAdjacentHTML('afterend',c);else{const ws=si.querySelectorAll('.wstat');(ws[ws.length-1]||si.firstElementChild).insertAdjacentHTML('afterend',c)}}}
 {const _vWeek2=vWeek;vWeek=function(){const o=_vWeek2();const w=weekList()[S.weekIdx];const c=w?rvWeekCard(w):'';if(!c)return o;const i=o.indexOf('<div class="day ');return i>=0?o.slice(0,i)+c+o.slice(i):o+c}}
 {const _vStats2=vStats;vStats=function(){const o=_vStats2();const tag='<h2 class="sec">Strength</h2>';return o.includes(tag)?o.replace(tag,rvStats()+tag):o+rvStats()}}
+// ================================================================== EXTRA SESSIONS (Tomas, 17 Dec 2026)
+// Sessions he does that are not in the plan (coach swim, extra run, bike, strength …) show on their day as
+// "Extra". Source: activities in actuals/<weekStart> that no planned workout matched (Sunday check) plus
+// extras/<activityId> rows the Daily sync writes within hours, with a short note. They never change the plan.
+S.extras=S.extras||{};
+const EXL={swim:'Swim',run:'Run',bike:'Bike',strength:'Strength',walk:'Walk',other:'Other'};
+function usedActIds(){const u=new Set();const m=(typeof M==='object'&&Object.keys(M).length)?M:matchAll();
+  Object.values(m).forEach(r=>{if(r&&r.act&&r.act.id!=null)u.add(String(r.act.id))});
+  Object.values(S.reviews||{}).forEach(v=>{if(v&&v.activityId!=null&&v.status!=='missed')u.add(String(v.activityId))});return u}
+function allExtras(){const used=usedActIds(),out={};
+  Object.values(S.actuals||{}).forEach(a=>(a.activities||[]).forEach(x=>{if(x&&x.id!=null&&x.date&&!used.has(String(x.id)))out[String(x.id)]={...x,id:String(x.id)}}));
+  Object.values(S.extras||{}).forEach(e=>{const id=String(e.activityId||e._id);if(!e.date||used.has(id))return;out[id]={...(out[id]||{}),...e,id}});
+  return Object.values(out).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
+function extrasOfWeek(w){const e=addD(w.weekStart,6);return allExtras().filter(x=>x.date>=w.weekStart&&x.date<=e)}
+const exSport=x=>SP[x.sport]?x.sport:(x.sport==='walk'?'walk':'other');
+function exMeta(x){return [x.km?(+x.km).toFixed(x.sport==='swim'?2:1).replace(/\.?0+$/,'')+' km':'',x.min?Math.round(x.min)+' min':''].filter(Boolean).join(' · ')}
+function exCard(x){const s=exSport(x),col=(SP[s]||['','#8a85a8'])[1];
+  return `<button class="wo" style="--c:${col}" onclick="openExtra('${esc(x.id)}')"><span class="ic">${ICON[s]||ICON.run||''}</span><div>
+    <div class="h"><span class="tag slot">EXTRA</span><span class="ttl">${esc(String(x.title||x.name||EXL[s]||'Session').replace(/\s*\((unplanned|extra)\)\s*$/i,''))}</span><span class="tiny st-done">✓ done</span><span class="meta">${exMeta(x)}</span></div>
+    ${x.headline?`<div class="one">${esc(x.headline)}</div>`:''}</div></button>`}
+function openExtra(id){const x=allExtras().find(e=>e.id===String(id));if(!x)return;const s=exSport(x),col=(SP[s]||['','#8a85a8'])[1];
+  const t=(v,l)=>`<div class="tile"><div class="v" style="font-size:15px">${v}</div><div class="l">${l}</div></div>`;
+  const tl=[x.km?t((+x.km).toFixed(2).replace(/\.?0+$/,'')+' km','Distance'):'',x.min?t(Math.round(x.min)+' min','Time'):'',x.avgHr?t(x.avgHr+' bpm','Avg HR'):'',x.pace?t(esc(x.pace),'Pace'):x.load!=null?t(Math.round(x.load),'Load'):''].filter(Boolean);
+  document.getElementById('sheetIn').innerHTML=`<div class="tiny" style="color:${col};font-weight:700">EXTRA ${esc((EXL[s]||'').toUpperCase())} SESSION · NOT IN THE PLAN</div>
+    <h2 style="margin-top:4px">${esc(String(x.title||x.name||'Extra session').replace(/\s*\((unplanned|extra)\)\s*$/i,''))}</h2><div class="small muted" style="margin-top:2px">${fmtLong(x.date)}</div>
+    ${tl.length?`<div class="tiles t4" style="margin-top:12px">${tl.join('')}</div>`:''}
+    ${x.headline?`<div style="margin-top:12px;font-weight:700">${esc(x.headline)}</div>`:''}${x.summary?`<div class="small" style="margin-top:4px">${esc(x.summary)}</div>`:''}
+    ${x.note?`<div class="small muted" style="margin-top:8px">${esc(x.note)}</div>`:''}
+    ${x.swim?rvSwimTiles(x):''}
+    <div class="tiny muted" style="margin-top:14px">Extra sessions count in your weekly hours and training load, and the Sunday check sees them when it looks at next week. They don't change the plan by themselves.</div>`;
+  document.getElementById('ov').classList.add('on');const sh=document.getElementById('sheet');sh.classList.add('on');sh.scrollTop=0}
+{const _openWoX=openWo;openWo=function(id){if(String(id).startsWith('x:'))return openExtra(String(id).slice(2));return _openWoX(id)}}
 // ================================================================== hooks into existing screens
 {const _vWeek=vWeek;vWeek=function(){return rdBanner()+_vWeek()+`<button class="lnk" onclick="openLife()">🤒 Sick, injured or travelling?</button>`}}
 {const _vStats=vStats;vStats=function(){const o=_vStats();const tag='<h2 class="sec">Records & patterns</h2>';return o.includes(tag)?o.replace(tag,strengthSection()+tag):o+strengthSection()}}
@@ -2176,6 +2209,7 @@ render();
   coll('notes',a=>S.notes=a);
   coll('garmin',a=>{S.garmin={};a.forEach(g=>S.garmin[g.workoutId||g._id]=g)});
   coll('raceday',a=>{S.raceday={};a.forEach(x=>S.raceday[x._id]=x)});
+  coll('extras',a=>{S.extras={};a.forEach(x=>S.extras[String(x.activityId||x._id)]=x)});
   coll('reviews',a=>{S.reviews={};a.forEach(x=>S.reviews[x.workoutId||x._id]=x)});
   db.doc('meta/review').onSnapshot(d=>{const v=d.exists?d.data():null;if(v&&(!S.rvReq||v.requestedAt>S.rvReq.requestedAt))S.rvReq=v},()=>{});
   db.doc('meta/refresh').onSnapshot(d=>{S.refresh=d.exists?d.data():null;if(S.tab==='garmin')render()},()=>{});
