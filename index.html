@@ -2158,7 +2158,7 @@ function usedActIds(){const u=new Set();const m=(typeof M==='object'&&Object.key
   Object.values(S.reviews||{}).forEach(v=>{if(v&&v.activityId!=null&&v.status!=='missed')u.add(String(v.activityId))});return u}
 function allExtras(){const used=usedActIds(),out={};
   Object.values(S.actuals||{}).forEach(a=>(a.activities||[]).forEach(x=>{if(x&&x.id!=null&&x.date&&!used.has(String(x.id)))out[String(x.id)]={...x,id:String(x.id)}}));
-  Object.values(S.extras||{}).forEach(e=>{const id=String(e.activityId||e._id);if(!e.date||used.has(id))return;out[id]={...(out[id]||{}),...e,id}});
+  Object.values(S.extras||{}).forEach(e=>{const id=String(e.activityId||e._id);if(e.removed){delete out[id];return}if(!e.date||used.has(id))return;out[id]={...(out[id]||{}),...e,id}});
   return Object.values(out).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
 function extrasOfWeek(w){const e=addD(w.weekStart,6);return allExtras().filter(x=>x.date>=w.weekStart&&x.date<=e)}
 const exSport=x=>SP[x.sport]?x.sport:(x.sport==='walk'?'walk':'other');
