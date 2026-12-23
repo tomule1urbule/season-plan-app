@@ -367,7 +367,7 @@ input[type=time],input[type=date],input[type=number]{background:var(--card2);col
 const S={desc:{items:{},kinds:{}},weeks:{},suggestions:[],settings:null,actuals:{},metrics:{},notes:[],garmin:{},tab:'week',weekIdx:null,db:null,busy:false,sel:{},statRange:'season'};
 const RACE_ORDER=['kaunas','riga','trakai','tallinn'];
 const RACE_META={
-  kaunas:{tag:'B race',note:'First race of the season. Home race — run it as a goal-pace rehearsal, not a race. Riga is 3 weeks later.'},
+  kaunas:{tag:'B race',note:'First race of the season. Home race — run it as practice for Riga, not as a race. Riga is 3 weeks later.'},
   riga:{tag:'A race · PB',note:'Most important spring race. A healthy start line beats an aggressive goal; sub-1:30 is a future-season target.'},
   trakai:{tag:'Debut',note:'Swim is the limiter — swimming runs through the whole plan from week 1, open water in June.'},
   tallinn:{tag:'A race · PB',note:'Season finale.'}};
@@ -375,25 +375,25 @@ const SPORTS=['swim','run','bike','strength','brick'];
 const SP={swim:['Swim','var(--swim)'],run:['Run','var(--run)'],bike:['Bike','var(--bike)'],strength:['Strength','var(--strength)'],brick:['Brick','var(--brick)'],race:['Race','var(--race)']};
 const BLOCKS=[
   {name:'Recovery',from:'2026-11-16',to:'2026-11-29',col:'#5b6372',why:'Heal from Larnaka. Strength-only first week, then easy running and a first swim test.',targets:['Pain-free easy running','Swim baseline']},
-  {name:'Base',from:'2026-11-30',to:'2027-02-21',col:'#2a6fb0',why:'12 weeks to build the body without a race: 6 sessions/week, runs almost all easy (hill sprints from Jan, one threshold run from late Jan), swim skills 2×/week, one full strength session. Ends with a 5K fitness check.',targets:['400 m swim non-stop','Long run 16 km easy','5K fitness check']},
-  {name:'Half block',from:'2027-02-22',to:'2027-05-16',col:'#b06a00',why:'Threshold & HM-pace volume for Riga. 7 sessions only in loaded weeks. Kaunas = rehearsal, Riga = A race. Two easy indoor rides, then the bike starts after Kaunas.',targets:['750 m swim non-stop','@kaunas','@riga']},
+  {name:'Base',from:'2026-11-30',to:'2027-02-21',col:'#2a6fb0',why:'12 weeks to build the body without a race: 6 sessions/week, runs almost all easy (hill sprints from Jan, one threshold run from late Jan), swim skills 2×/week, one full strength session. Ends with a 5 km fitness test.',targets:['750 m swim non-stop','Long run 16 km easy','5 km fitness test']},
+  {name:'Half block',from:'2027-02-22',to:'2027-05-16',col:'#b06a00',why:'Threshold running, half-marathon pace and longer easy runs for Riga. Seven sessions only in the bigger weeks. Kaunas is practice, Riga is the main race. Two easy indoor rides, then more bike after Kaunas.',targets:['1000 m swim non-stop','@kaunas','@riga']},
   {name:'Tri block',from:'2027-05-17',to:'2027-06-20',col:'#6b5fb5',why:'Bike training, bricks and 3 open-water swims for the Trakai debut on 20 June.',targets:['750 m open water','Bricks without leg panic','Finish Trakai']},
-  {name:'Marathon block',from:'2027-06-21',to:'2027-09-12',col:'#a8457e',why:'MP volume and long runs to 32 km for Tallinn — 5 runs + strength, 2 quality runs a week.',targets:['32 km long run','@tallinn']},
+  {name:'Marathon block',from:'2027-06-21',to:'2027-09-12',col:'#a8457e',why:'Marathon pace and long runs up to 32 km for Tallinn. Easy rides replace some strength sessions, with 2 harder runs a week.',targets:['32 km long run','@tallinn']},
 ];
 // coaching library by workout kind (used for the detail sheet)
 const KIND={
-  easy:{why:'Builds the aerobic engine, capillaries and tendon durability with very low injury risk. This is most of your running — it makes the hard days possible.',feel:'Zone 2 · RPE 3–4/10 · you could hold a full conversation',cues:['Relaxed shoulders, quick light steps (~170–180 spm)','On hills, keep the effort, not the pace','Finishing feeling like you could do it again = perfect'],tired:'Cut to 20–25\' or swap for a 30\' easy spin. Never "make up" easy km later.'},
-  strides:{why:'Easy aerobic running plus short, fast, relaxed strides that teach good mechanics and keep leg speed — without any fatigue cost.',feel:'Run: Zone 2 · Strides: fast but smooth (~90 %), never a sprint',cues:['Accelerate over 5–6", hold, float, decelerate','Full recovery between strides','Tall posture, hands relaxed'],tired:'Keep the strides, cut the run to 20\'.'},
-  long:{why:'The single biggest endurance driver: better fat burning, glycogen storage, muscle and tendon resilience, and mental toughness for the late race.',feel:'Zone 2 · RPE 4 · segments as written',cues:['Start slower than you think','Practise race fuelling on every long run over 90\'','Segments only if the easy part felt easy'],tired:'Cut 20–25 % and keep it all easy. A missed long run is never doubled the next week.',fuel:'Over 75\': water + SIS Beta Fuel every 30–35\' from minute 40.'},
-  steady:{why:'A gentle step up from easy running — teaches you to run relaxed at moderate effort after the marathon break.',feel:'Upper Zone 2 / low Zone 3 · RPE 5 · short sentences',cues:['Should feel controlled the whole time','Stop the steady part if form falls apart'],tired:'Run it all easy.'},
-  fartlek:{why:'Unstructured speed play that reintroduces faster running in a forgiving format during base.',feel:'Surges RPE 7 (threshold feel) · jogs RPE 3',cues:['Surges by feel, not by watch','Jog recoveries, never stop'],tired:'Halve the surges.'},
-  hills:{why:'Short maximal hill sprints build power and stiffness in calves/Achilles with almost no fatigue.',feel:'Sprints all-out but relaxed · full walk-down recovery',cues:['Drive knees, push the ground back','6–8 % hill, 10" only'],tired:'Do 4 sprints and the easy run.'},
-  intervals:{why:'Raises VO₂max and running economy — the ceiling for your 10K and half-marathon.',feel:'Zone 4–5 · RPE 8 · controlled hard — the last rep should be as fast as the first',cues:['Recoveries are jogs, not stops','Run the first rep slightly conservatively','Flat route or track'],tired:'Drop 2 reps or turn it into fartlek by feel. Low HRV + heavy legs → skip and add a note.'},
-  'intervals-10k':{why:'Teaches goal 10K pace until it feels routine — confidence and pace judgement on race day.',feel:'Exactly goal pace · RPE 7–8',cues:['Hit pace in the first 200 m, then lock it','Count breaths to stay relaxed'],tired:'Drop the last rep.'},
-  threshold:{why:'Raises your lactate threshold — the pace you can hold for ~60 minutes. The key workout for the half and marathon.',feel:'Zone 3–4 border · RPE 7 · "comfortably hard", 3–4 word sentences',cues:['Even pacing — the end should feel like the start','If HR keeps climbing, ease off 5 s/km'],tired:'Do 2/3 of the threshold time.'},
-  cruise:{why:'Threshold split into reps with short jogs — more time at threshold with less strain.',feel:'Zone 3–4 border · RPE 7',cues:['Short 1\' jogs — keep moving','Same pace every rep'],tired:'Drop 1–2 reps.'},
-  hmp:{why:'Race-specific practice for Riga: goal half-marathon pace until it feels automatic.',feel:'Goal HM pace · RPE 7',cues:['Practise race breakfast and gels','Watch shows pace — but check effort is sustainable'],tired:'Shorten the goal-pace segments by a third.'},
-  mp:{why:'Marathon-specific endurance: goal pace on tired legs, practising fuelling and patience.',feel:'Goal marathon pace · RPE 6',cues:['Take a gel mid-session on long ones','Relaxed — this pace must feel easy for 42 km'],tired:'Do half the MP km.',fuel:'Over 60\': one gel at the midpoint.'},
+  easy:{why:'Builds the aerobic engine, capillaries and tendon durability with very low injury risk. This is most of your running — it makes the hard days possible.',feel:'Zone 2 · effort 3–4 out of 10 · you could hold a full conversation',cues:['Relaxed shoulders, quick light steps (about 170 to 180 steps a minute)','On hills, keep the effort, not the pace','Finishing feeling like you could do it again = perfect'],tired:'Cut to 20–25 min or swap for a 30 min easy spin. Never "make up" easy km later.'},
+  strides:{why:'Easy aerobic running plus short, fast, relaxed strides that teach good mechanics and keep leg speed — without any fatigue cost.',feel:'Run: Zone 2 · Strides: fast but smooth (~90 %), never a sprint',cues:['Accelerate over 5–6 s, hold, float, decelerate','Full recovery between strides','Tall posture, hands relaxed'],tired:'Keep the strides, cut the run to 20 min.'},
+  long:{why:'The single biggest endurance driver: better fat burning, glycogen storage, muscle and tendon resilience, and mental toughness for the late race.',feel:'Zone 2 · effort 4 out of 10 · segments as written',cues:['Start slower than you think','Practise race fuelling on every long run over 90 min','Segments only if the easy part felt easy'],tired:'Cut 20–25 % and keep it all easy. A missed long run is never doubled the next week.',fuel:'Over 75 min: water + SIS Beta Fuel every 30–35 min from minute 40.'},
+  steady:{why:'A gentle step up from easy running — teaches you to run relaxed at moderate effort after the marathon break.',feel:'Upper Zone 2 / low Zone 3 · effort 5 out of 10 · short sentences',cues:['Should feel controlled the whole time','Stop the steady part if form falls apart'],tired:'Run it all easy.'},
+  fartlek:{why:'Unstructured speed play that reintroduces faster running in a forgiving format during base.',feel:'Surges effort 7 out of 10 (threshold feel) · jogs effort 3 out of 10',cues:['Surges by feel, not by watch','Jog recoveries, never stop'],tired:'Halve the surges.'},
+  hills:{why:'Short maximal hill sprints build power and stiffness in calves/Achilles with almost no fatigue.',feel:'Sprints all-out but relaxed · full walk-down recovery',cues:['Drive knees, push the ground back','6–8 % hill, 10 s only'],tired:'Do 4 sprints and the easy run.'},
+  intervals:{why:'Raises VO₂max and running economy — the ceiling for your 10K and half-marathon.',feel:'Zone 4–5 · effort 8 out of 10 · controlled hard — the last rep should be as fast as the first',cues:['Recoveries are jogs, not stops','Run the first rep slightly conservatively','Flat route or track'],tired:'Drop 2 reps or turn it into fartlek by feel. Heavy legs after a bad night? Skip it and leave a note.'},
+  'intervals-10k':{why:'Teaches goal 10K pace until it feels routine — confidence and pace judgement on race day.',feel:'Exactly goal pace · effort 7–8 out of 10',cues:['Hit pace in the first 200 m, then lock it','Count breaths to stay relaxed'],tired:'Drop the last rep.'},
+  threshold:{why:'Raises your lactate threshold — the pace you can hold for ~60 minutes. The key workout for the half and marathon.',feel:'Zone 3–4 border · effort 7 out of 10 · "comfortably hard", 3–4 word sentences',cues:['Even pacing — the end should feel like the start','If HR keeps climbing, ease off 5 s/km'],tired:'Do 2/3 of the threshold time.'},
+  cruise:{why:'Threshold split into reps with short jogs — more time at threshold with less strain.',feel:'Zone 3–4 border · effort 7 out of 10',cues:['Short 1 min jogs — keep moving','Same pace every rep'],tired:'Drop 1–2 reps.'},
+  hmp:{why:'Race-specific practice for Riga: goal half-marathon pace until it feels automatic.',feel:'Half-marathon goal pace · effort 7 out of 10',cues:['Practise race breakfast and gels','Watch shows pace — but check effort is sustainable'],tired:'Shorten the goal-pace segments by a third.'},
+  mp:{why:'Marathon-specific endurance: goal pace on tired legs, practising fuelling and patience.',feel:'Goal marathon pace · effort 6 out of 10',cues:['Take a gel mid-session on long ones','Relaxed — this pace must feel easy for 42 km'],tired:'Do half of the marathon-pace km.',fuel:'Over 60 min: one gel at the midpoint.'},
   shakeout:{why:'Loosens the legs before a race without adding fatigue.',feel:'Very easy',cues:['Short and relaxed'],tired:'Skip it — rest is fine too.'},
   race:{why:'Race day. Everything in the block was built for this.',feel:'Per the pacing plan below',cues:['Nothing new on race day','Warm up properly','Start conservative — finish strong'],tired:'Talk to the coach (leave a note) if you are ill or injured in race week.'},
   'swim-found':{why:'Technique foundations: balance, a long stroke and a relaxed exhale. Getting these habits right now makes every later session easier.',feel:'Easy · full focus on form',cues:['One focus at a time','Blow out all your air under water so the breath is quick','Long reach, pull back to the hip'],tired:'Drills + 4×25 m only.'},
@@ -404,20 +404,20 @@ const KIND={
   'swim-build':{why:'100 m pieces build the endurance to hold front crawl for longer, with short rests to keep form good.',feel:'Easy–steady',cues:['Same pace for every 100','Breathe every 2 or 3 strokes — whatever keeps you calm'],tired:'4×100 instead of 6.'},
   'swim-cont':{why:'Continuous swimming: 200 m without stopping is the first big step towards the 750 m race swim.',feel:'Steady but relaxed',cues:['Find a pace you could keep forever','A few breaststrokes to reset are fine'],tired:'1×200 + 4×50.'},
   'swim-cont2':{why:'Stretching the continuous swim to 300–400 m. Each week a little longer.',feel:'Easy, even',cues:['Add 50 m per week','Same rhythm from first to last length'],tired:'Do 300 m continuous.'},
-  'swim-race1':{why:'200 m pieces at steady pace build race-pace endurance once you can swim continuously.',feel:'Steady · RPE 5–6',cues:['Even pace on all four','Bilateral breathing if comfortable'],tired:'3×200.'},
+  'swim-race1':{why:'200 m pieces at steady pace build race-pace endurance once you can swim continuously.',feel:'Steady · effort 5–6 out of 10',cues:['Even pace on all four','Bilateral breathing if comfortable'],tired:'3×200.'},
   'swim-long':{why:'The long continuous swim grows towards race distance — 750 m non-stop by mid-May.',feel:'Easy, relaxed',cues:['Sight in the second half','Never sprint — this is about time in the water'],tired:'Swim the distance you did last time, not more.'},
   'swim-tri':{why:'Race rehearsal: 750 m non-stop with sighting, plus a faster start.',feel:'Relaxed race effort',cues:['Settle into rhythm in the first 100 m','Sight every 6–8 strokes'],tired:'500 m continuous.'},
   'swim-easy':{why:'Easy technique swim that keeps your feel for the water during the marathon block.',feel:'Easy',cues:['Smooth and long','Same stroke count each length'],tired:'Skip if exhausted.'},
   'swim-ows':{why:'Open water is different from the pool: no walls, cold water, sighting, a wetsuit. Practise it before race day so nerves turn into habit.',feel:'Relaxed',cues:['Never alone — buddy or supervised','Breaststroke to reset is fine','Practise taking the wetsuit off'],tired:'10–15 min easy in the water still counts.'},
-  'strength-A':{why:'Upper-body push & pull — chest, back, shoulders, arms. Builds the fit, balanced upper body you want, protects posture on long runs and gives swim power.',feel:'Hard but clean reps · stop with the reps in reserve shown',cues:['Rest 90" between big sets, 60" for accessories','Add weight when all sets hit the top of the rep range','Log weights in Garmin (strength activity) so stats can track progress'],tired:'Do the maintenance circuit (2 rounds).'},
-  'strength-B':{why:'Full-body session with upper-body emphasis and run-safe leg work (moderate load) — durability without hurting quality runs.',feel:'Moderate legs, hard upper',cues:['Legs never to failure','Pullovers = lats for swimming','Copenhagen plank protects groin/adductors'],tired:'Upper exercises only.'},
-  'strength-C':{why:'Upper-body volume plus rotator-cuff and shoulder-blade work — looks good and keeps swim shoulders healthy.',feel:'Moderate–hard',cues:['Slow lowering (2")','Light weights on rotator-cuff work','Hips square on renegade rows'],tired:'Do 2 sets of everything.'},
+  'strength-A':{why:'Upper-body push & pull — chest, back, shoulders, arms. Builds the fit, balanced upper body you want, protects posture on long runs and gives swim power.',feel:'Hard but clean reps · stop with the reps left that are written',cues:['Rest 90 s between big sets, 60 s for accessories','Add weight when all sets hit the top of the rep range','Log weights in Garmin (strength activity) so stats can track progress'],tired:'Do the maintenance circuit (2 rounds).'},
+  'strength-B':{why:'Full-body session with upper-body emphasis and run-safe leg work (moderate load) — durability without hurting quality runs.',feel:'Moderate legs, hard upper',cues:['Legs never to failure','Pullovers train the muscles you pull with when you swim','Side planks keep your hips steady when you run'],tired:'Upper exercises only.'},
+  'strength-C':{why:'Upper-body volume plus rotator-cuff and shoulder-blade work — looks good and keeps swim shoulders healthy.',feel:'Moderate–hard',cues:['Slow lowering (2 s)','Light weights on rotator-cuff work','Hips square on renegade rows'],tired:'Do 2 sets of everything.'},
   'strength-M':{why:'Short maintenance circuit — keeps strength through recovery, taper and race weeks.',feel:'Easy–moderate, crisp',cues:['No soreness wanted this week'],tired:'One round.'},
-  'bike-easy':{why:'Low-impact aerobic volume and recovery for the legs.',feel:'Zone 1–2 · RPE 2–3',cues:['High cadence, light gear','Keep it truly easy'],tired:'Skip it.'},
-  'bike-endurance':{why:'Bike-specific aerobic endurance — the base that makes the 20 km race leg feel controlled.',feel:'Zone 2 · RPE 4 (tempo parts Zone 3)',cues:['Cadence 85–95 rpm','Drink every 15 minutes, eat on rides over 60 minutes'],tired:'Shorten to 45 minutes, all Zone 2.'},
-  'bike-intervals':{why:'Raises bike threshold so race effort feels sustainable for 20 km.',feel:'Zone 3–4 · RPE 7–8',cues:['Steady effort through each rep — no surges','Stay aero or on the drops if you can'],tired:'Drop one rep.'},
-  'bike-race':{why:'Full race simulation: pace, position and fuelling for Trakai.',feel:'Race effort · RPE 7–8',cues:['Use race kit and bottles','Eat a gel halfway'],tired:'Ride 10 km at race effort.'},
-  brick:{why:'Bike → run teaches your legs to run after cycling (the "jelly legs" feeling) and practises transition 2.',feel:'As written',cues:['Set up transition before you start','First 5\' of the run feel awful — normal','Short quick steps'],tired:'Bike only.'},
+  'bike-easy':{why:'Low-impact aerobic volume and recovery for the legs.',feel:'Zone 1–2 · effort 2–3 out of 10',cues:['High cadence, light gear','Keep it truly easy'],tired:'Skip it.'},
+  'bike-endurance':{why:'Bike-specific aerobic endurance — the base that makes the 20 km race leg feel controlled.',feel:'Zone 2 · effort 4 out of 10 (tempo parts Zone 3)',cues:['Cadence 85–95 rpm','Drink every 15 minutes, eat on rides over 60 minutes'],tired:'Shorten to 45 minutes, all Zone 2.'},
+  'bike-intervals':{why:'Raises bike threshold so race effort feels sustainable for 20 km.',feel:'Zone 3–4 · effort 7–8 out of 10',cues:['Steady effort through each rep — no surges','Stay aero or on the drops if you can'],tired:'Drop one rep.'},
+  'bike-race':{why:'Full race simulation: pace, position and fuelling for Trakai.',feel:'Race effort · effort 7–8 out of 10',cues:['Use race kit and bottles','Eat a gel halfway'],tired:'Ride 10 km at race effort.'},
+  brick:{why:'Bike → run teaches your legs to run after cycling (the "jelly legs" feeling) and practises transition 2.',feel:'As written',cues:['Set up transition before you start','First 5 min of the run feel awful — normal','Short quick steps'],tired:'Bike only.'},
 };
 
 // ================================================================== dates & paces
@@ -731,7 +731,7 @@ async function totalsFix(){
     const wo=(w.workouts||[]).map(x=>{if(x.date<today||x.sport==='strength'||x.sport==='race')return x;const t=planTotals(x);if(!t.fromSteps)return x;
       const y={...x};if(t.km&&t.km!==(x.km||null)&&(x.sport==='swim'||x.km))y.km=t.km;if(t.dur&&t.dur!==x.dur)y.dur=t.dur;
       if(x.sport==='swim'&&t.km){const mm=Math.round(t.km*1000);y.steps=(x.steps||[]).map(s=>{if(s[0]!=='At a glance')return s;
-        const nt=s[1].replace(/\((?:≈|about)\s*[\d.,]+\s*m\)/i,`(${t.upTo?'up to ':'≈ '}${mm} m${t.openTest?' + test':''})`).replace(/About [\d.,]+ m\b/,`About ${mm} m`);
+        const nt=s[1].replace(/\((?:≈|about)\s*[\d.,]+\s*m\)/i,`(${t.upTo?'up to ':'about '}${mm} m${t.openTest?' + test':''})`).replace(/About [\d.,]+ m\b/,`About ${mm} m`);
         if(nt!==s[1]&&y.details)y.details=y.details.split(s[1]).join(nt);return nt===s[1]?s:[s[0],nt]})}
       if(JSON.stringify(y)===JSON.stringify(x))return x;ch=true;return y});
     if(ch){const {_id,...bb}=w;S.weeks[w.weekStart]={...w,workouts:wo};ops.push({op:'set',path:'weeks/'+w.weekStart,data:{...bb,workouts:wo}})}}
@@ -739,7 +739,32 @@ async function totalsFix(){
   try{await S.db.batch(ops)}catch(e){totFixDone=false;console.error('totals fix',e)}
   render();
 }
+// One-off (asked for by Tomas in chat, 23 Dec 2026: "fix everything else, don't move anything"): longer easy runs and marathon long
+// runs, swims at his current level, current strength weights, plain texts. Dates, order and session count stay as they are.
+// A session is replaced only if its steps are still exactly the ones the update was written for.
+let pt8Done=false;
+const pt8Hash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return h};
+async function planTexts8(){
+  if(pt8Done||!S.settings||S.settings.planVersion!==7||weekList().length<40)return;pt8Done=true;
+  let J;try{const r=await fetch('plan-v8.json',{cache:'no-store'});if(!r.ok)throw new Error(r.status);J=await r.json()}catch(e){pt8Done=false;return}
+  const now=new Date().toISOString(),ops=[],next={},kept=[];
+  for(const [ws,e] of Object.entries(J.weeks)){const w=S.weeks[ws];if(!w)continue;const {_id,...bb}=w;
+    const wo=(w.workouts||[]).map(x=>{const it=(e.w||{})[x.id];if(!it||x.date<today)return x;
+      if(pt8Hash(JSON.stringify(x.steps||[]))!==it.h){kept.push(x.id);return x}
+      const y={...it.x,id:x.id,date:x.date,changedBy:'plan-v8',changedAt:today};if(x.slot)y.slot=x.slot;else delete y.slot;if(x.movedAt)y.movedAt=x.movedAt;return y});
+    const body={...bb,workouts:wo};if(e.focus&&bb.focus===e.focus[0])body.focus=e.focus[1];if(e.note&&bb.note===e.note[0])body.note=e.note[1];
+    if(JSON.stringify(body)===JSON.stringify(bb))continue; // already updated (second try after a lost connection)
+    next[ws]={...w,...body};ops.push({op:'set',path:'history/plan-v8-'+ws,data:{at:now,suggestionId:'plan-v8',before:{[ws]:bb}}});ops.push({op:'set',path:'weeks/'+ws,data:body})}
+  const {_id,...st}=JSON.parse(JSON.stringify(S.settings));const before=JSON.parse(JSON.stringify(st));
+  (st.milestones||[]).forEach(m=>{const c=J.milestones[m.id];if(c&&!m.doneAt)Object.assign(m,c)});
+  const k=(st.raceTargets||{}).kaunas;if(k&&k.goal===J.kaunas.from){k.goal=J.kaunas.to;k.history=[...(k.history||[]),{at:today,goal:J.kaunas.to,reason:J.kaunas.reason}]}
+  st.planVersion=8;st.updatedAt=now;
+  ops.push({op:'set',path:'history/plan-v8',data:{at:now,suggestionId:'plan-v8',settingsBefore:before,weeks:Object.keys(next),kept}});ops.push({op:'set',path:'settings/athlete',data:st});
+  try{await S.db.batch(ops);Object.assign(S.weeks,next);S.settings={...S.settings,...st}}catch(e){pt8Done=false;console.error('plan v8',e)}
+  render();
+}
 async function gmAuto(){
+  if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await planTexts8();
   if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await totalsFix();
   if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await paceFix();
   if(S.db&&S.db.fresh&&S.db.fresh()&&weekList().length)await swimWu100();
@@ -960,7 +985,7 @@ function stepType(l){l=l.toLowerCase();
   if(/drill|^kick|^pull/.test(l))return 'drill';
   return 'main'}
 const VOLRE=/(\d+\s*[×x]\s*(?:max(?:−2)?|[\d.,]+(?:[–-][\d.,]+)?)\s*(?:km|m\b|'|"|″|s\b|min)?(?:\s*\/\s*(?:side|leg|hand))?|\d+(?:[.,]\d+)?\s*(?:km|m)\b|\d+\s*(?:'|min\b))/;
-const RESTRE=/(\d+(?:[–-]\d+)?\s*(?:s\b|"|'|″)\s*(?:rest|jog|easy(?:\s+(?:jog|spin))?|walk(?:\/jog)?)|\d+\s*m\s+jog|rest\s+\d+(?:[–-]\d+)?\s*(?:s\b|"|'))/i;
+const RESTRE=/(\d+(?:[–-]\d+)?\s*(?:min\b|s\b|"|'|″)\s*(?:rest|jog|easy(?:\s+(?:jog|spin))?|walk(?:\/jog)?)|\d+\s*m\s+jog|rest\s+\d+(?:[–-]\d+)?\s*(?:s\b|"|'))/i;
 function parseStep(s,sport){
   let lbl=String(s[0]||'').replace(/^\d+\s*·\s*/,'').trim();const txt=String(s[1]||'');
   let type=stepType(lbl);if(sport==='strength'&&/^\d+\s*·/.test(s[0]))type='ex';
@@ -983,7 +1008,7 @@ function stepSegs(b,sport){
   if(b.type==='info'||sport==='strength')return [];
   const pm=(b.tok&&paceMin(b.tok))||(sport==='bike'?2:6);
   const one=(q,u)=>u==='km'?q*pm:u==='m'?(sport==='swim'?q/100*2.5:q/1000*pm):u==="'"||u==='min'?q:(u==='″'||u==='s')?q/60:0;
-  const rv=b.rest.match(/(\d+)\s*(″|'|s|m)/);const restM=rv?(rv[2]==='m'?(+rv[1])/1000*7:one(+rv[1],rv[2])):0;
+  const rv=b.rest.match(/(\d+)\s*(″|'|min|s|m)/);const restM=rv?(rv[2]==='m'?(+rv[1])/1000*7:one(+rv[1],rv[2])):0;
   let m=b.vol.match(/^(\d+)×([\d.,]+)\s*(km|m|'|″|s|min)?/);
   if(m){const n=+m[1],w=one(parseFloat(m[2].replace(',','.')),m[3]||(sport==='swim'?'m':"'"));const out=[];
     for(let i=0;i<n;i++){out.push({m:Math.max(w,.25),i:b.inten,c:stepCol(b,sport)});if(i<n-1&&restM)out.push({m:restM,i:sport==='swim'?0.4:1,r:1})}return out}
