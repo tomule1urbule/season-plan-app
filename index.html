@@ -214,6 +214,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .rs b,.ib b{position:absolute;top:-4px;width:3px;height:18px;margin-left:-1.5px;background:var(--text);border-radius:2px}
 .ib{position:relative;display:flex;height:20px;border-radius:6px;overflow:visible;margin:8px 0 3px;gap:2px}.ib i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:700;color:#16142c;border-radius:4px}
 .rt{padding:10px 0;border-top:1px solid var(--line)}.rt:first-of-type{border-top:0}.rt .bar{height:6px;border-radius:3px;background:var(--grid);margin:7px 0 4px;overflow:hidden}.rt .bar i{display:block;height:100%;border-radius:3px}
+.stt{margin-top:13px;font-size:14px}.stt>div:first-child i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px}.stt .bar{position:relative;margin:6px 0 4px;overflow:visible}.stt .bar u{position:absolute;top:-3px;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:#fff}
 .bar{height:6px;border-radius:3px;background:var(--grid);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
 .ed{border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);border-radius:8px;width:30px;height:30px;font-size:14px}
 .cn{border-top:1px solid var(--line);padding:9px 0}.cn summary{display:flex;gap:10px;list-style:none;cursor:pointer}.cn summary::-webkit-details-marker{display:none}
@@ -1188,7 +1189,7 @@ function vSeason(){
   const races=RACE_ORDER.map(k=>raceCard(k,vd)).join('');
   const ms=(S.settings&&S.settings.milestones)||[];
   const msH=ms.slice().sort((a,b)=>a.by<b.by?-1:1).map(msRow).join('');const msDone=ms.filter(x=>x.doneAt).length;const msReady=ms.filter(x=>msState(x)==='ready').length;
-  return `<div class="card"><div class="row between"><h2 style="font-size:17px">Season roadmap</h2><span class="tiny muted">hours / week</span></div>
+  return seasonTotalsCard()+`<div class="card"><div class="row between"><h2 style="font-size:17px">Season roadmap</h2><span class="tiny muted">hours / week</span></div>
      <div class="legend" style="margin:10px 0 4px">${SPORTS.map(s=>`<span><i style="background:${SP[s][1]}"></i>${SP[s][0]}</span>`).join('')}<span><i style="background:var(--accent)"></i>Race</span></div>
      ${roadmap()}</div>
    <div class="card"><h2 style="font-size:17px;margin-bottom:4px">Training blocks</h2>${blocks}</div>
@@ -2268,6 +2269,49 @@ function openExtra(id){const x=allExtras().find(e=>e.id===String(id));if(!x)retu
     <div class="tiny muted" style="margin-top:14px">Extra sessions count in your weekly hours and training load, and the Sunday check sees them when it looks at next week. They don't change the plan by themselves.</div>`;
   document.getElementById('ov').classList.add('on');const sh=document.getElementById('sheet');sh.classList.add('on');sh.scrollTop=0}
 {const _openWoX=openWo;openWo=function(id){if(String(id).startsWith('x:'))return openExtra(String(id).slice(2));return _openWoX(id)}}
+// ================================================================== SEASON TOTALS: planned vs done (Tomas, 23 Dec 2026)
+// Worked out from the plan and the finished sessions every time the screen is drawn, so nothing has to be kept up to date by hand:
+// planned = every session in weeks/* (an approved change, a move or a removed session counts at once);
+// done = Garmin activities (actuals/*, Sunday check) + sessions reviewed or synced since then (reviews/*, extras/*).
+const BIKE_KMH=25; // rides are planned in minutes; about 25 km/h turns them into km
+const TRI_SPRINT={swim:.75,bike:20,run:5};
+function plannedBySport(x){const o={run:0,swim:0,bike:0,strength:0};
+  if(x.sport==='race'){if(x.km)o.run=+x.km;else Object.assign(o,TRI_SPRINT);return o}
+  if(x.sport==='run')o.run=estKm(x);
+  else if(x.sport==='swim')o.swim=planTotals(x).km||0;
+  else if(x.sport==='strength')o.strength=1;
+  else if(x.sport==='bike')o.bike=(planTotals(x).dur||0)/60*BIKE_KMH;
+  else if(x.sport==='brick')(x.steps||[]).forEach(s=>{const b=parseStep(s,'bike');if(b.type==='info')return;const m=b.vol.match(/^([\d.,]+)\s*(km|min|')/);if(!m)return;const q=parseFloat(m[1].replace(',','.'));
+    const run=/^\s*run/i.test(s[0]);if(run)o.run+=m[2]==='km'?q:q/6.1;else o.bike+=m[2]==='km'?q:q/60*BIKE_KMH});
+  return o}
+function reviewDone(v,p){ // what a reviewed session adds until the Sunday check brings the exact Garmin numbers
+  const o={sport:p?sportOf(p):v.sport,km:0,min:p?planTotals(p).dur||0:0};
+  const row=(v.rows||[]).find(r=>/^(distance|total)/i.test(r.item||'')&&/[\d.,]+\s*km\b/.test(r.done||''));
+  if(v.swim&&v.swim.distanceM)o.km=v.swim.distanceM/1000;else if(row)o.km=parseFloat(row.done.match(/([\d.,]+)\s*km\b/)[1].replace(',','.'));
+  else if(p){const q=plannedBySport(p);o.km=q[o.sport]||0}
+  return o}
+function seasonTotals(){
+  const K=['run','swim','bike','strength'],z=()=>({run:0,swim:0,bike:0,strength:0,hours:0,sessions:0}),plan=z(),due=z(),done=z();
+  const m=matchAll(),ok=x=>['done','shifted'].includes((m[x.id]||{}).st);
+  allWorkouts().forEach(x=>{const q=plannedBySport(x),h=plannedHrs(x),now=x.date<today||(x.date===today&&ok(x));
+    [plan,now?due:null].forEach(t=>{if(!t)return;K.forEach(k=>t[k]+=q[k]);t.hours+=h;t.sessions++});if(ok(x))done.sessions++});
+  const seen=new Set(),day=new Set();
+  const add=(sp,km,min)=>{if(sp==='race'||sp==='brick')sp='run';if(!K.includes(sp))return;done[sp]+=sp==='strength'?1:+km||0;done.hours+=(+min||0)/60};
+  Object.values(S.actuals||{}).forEach(a=>(a.activities||[]).forEach(x=>{if(!x||!x.date)return;if(x.id!=null)seen.add(String(x.id));day.add(x.date+x.sport);add(x.sport,x.km,x.min)}));
+  Object.values(S.reviews||{}).forEach(v=>{if(!v||!['done','swapped'].includes(v.status)||(v.activityId!=null&&seen.has(String(v.activityId))))return;
+    const p=v.status==='done'?findWo(v.workoutId):null,r=reviewDone(v,p);if(day.has((v.actDate||v.date)+r.sport))return;
+    if(v.activityId!=null)seen.add(String(v.activityId));add(r.sport,r.km,r.min)});
+  const ex=allExtras().filter(x=>K.includes(x.sport));ex.forEach(x=>{if(!seen.has(String(x.id))){seen.add(String(x.id));add(x.sport,x.km,x.min)}});
+  return {plan,due,done,extra:ex.length}}
+function seasonTotalsCard(){
+  const t=seasonTotals();const f=(v,d)=>d&&v<100?(Math.round(v*10)/10).toLocaleString('en-GB'):Math.round(v).toLocaleString('en-GB');
+  const row=(k,name,unit,col,dec)=>{const p=t.plan[k],d=t.done[k],u=t.due[k];if(!p&&!d)return '';const pc=p?d/p*100:0;
+    return `<div class="stt"><div class="row between"><span><i style="background:${col}"></i>${name}</span><span class="mono"><b>${f(d,dec)}</b> <span class="muted">of ${f(p,dec)}${unit?' '+unit:''}</span></span></div>
+      <div class="bar"><i style="width:${Math.min(100,pc)}%;background:${col}"></i>${u>0&&p?`<u style="left:${Math.min(100,u/p*100)}%"></u>`:''}</div>
+      <div class="row between tiny muted"><span>${pc>0&&pc<1?'under 1':Math.round(pc)} % done</span><span>${u?`${f(u,dec)}${unit?' '+unit:''} planned by today`:'starts later'}</span></div></div>`};
+  return `<div class="card" id="seasonTotals"><div class="row between"><h2 style="font-size:17px">Season totals</h2><span class="tiny muted">done of planned</span></div>
+    ${row('run','Running','km','var(--run)')}${row('swim','Swimming','km','var(--swim)',1)}${row('bike','Cycling','km','var(--bike)')}${row('strength','Strength','sessions','var(--strength)')}${row('hours','Training time','hours','var(--accent)')}${row('sessions','All sessions','','#b9b0de')}
+    <div class="tiny muted" style="margin-top:10px">The white line shows where the plan expects you to be today.${t.extra?` You also did ${t.extra} extra session${t.extra>1?'s':''} outside the plan: ${t.extra>1?'their':'its'} distance and time count here.`:''} Sessions planned in minutes are turned into km: running at about 6 min per km, cycling at ${BIKE_KMH} km/h.</div></div>`}
 // ================================================================== hooks into existing screens
 {const _vWeek=vWeek;vWeek=function(){return rdBanner()+_vWeek()+`<button class="lnk" onclick="openLife()">🤒 Sick, injured or travelling?</button>`}}
 {const _vStats=vStats;vStats=function(){const o=_vStats();const tag='<h2 class="sec">Records & patterns</h2>';return o.includes(tag)?o.replace(tag,strengthSection()+tag):o+strengthSection()}}
